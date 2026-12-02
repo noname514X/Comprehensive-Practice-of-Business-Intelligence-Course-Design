@@ -1,0 +1,32 @@
+﻿来源文件,字段,类型,说明,类别
+Policy_Holder.csv,投保人编号,str,投保人唯一主键，关联 Claim.投保人编号,主键
+Policy_Holder.csv,ProgramCode,str,保障计划：老年保障险 / 伤残险,类别
+Policy_Holder.csv,MEDcode,str,医疗身份类型：RegularMedicare/MCQ/MCbuy/MCD/Undocumented,类别
+Policy_Holder.csv,Age,int,投保人年龄（岁）,数值
+Policy_Holder.csv,Sex,str,性别：男 / 女,类别
+Policy_Holder.csv,年龄段,str,由 Age 分箱：0-44 / 45-59 / 60-74 / 75+,派生
+Provider.csv,机构编号,str,医疗机构唯一主键，关联 Claim.医疗机构编号,主键
+Provider.csv,ProviderType,str,机构类型（28 类）,类别
+Provider.csv,ProviderSpecialty,str,机构专科（39 类）,类别
+Provider.csv,Location,int,地区码,数值
+Provider.csv,机构大类,str,机构类型归并为 28→13 个大类,派生
+Provider.csv,专科大类,str,机构专科归并为 39→31 个大类,派生
+Claim.csv,索赔编号,str,索赔单号，一次住院/结算对应一个编号,主键
+Claim.csv,机构编号,str,受理该索赔的医疗机构,外键
+Claim.csv,投保人编号,str,该索赔对应的投保人,外键
+Claim.csv,投保人状态,str,在院/出院状态 6 类（StillPatient/HomeDischarge/TransferHospital/TransferInstitution/Missing/Deceased）,类别
+Claim.csv,医疗机构服务类别,str,服务类别 10 类,类别
+Claim.csv,诊断,str,ICD-9 诊断代码,类别
+Claim.csv,处理过程代码,int,服务过程代码,数值
+Claim.csv,住院时长,int,住院天数,数值
+Claim.csv,住院开始时间,datetime,索赔起始日期，用于上下半年划分,派生
+Claim.csv,住院结束时间,datetime,索赔结束日期,派生
+Claim.csv,保费覆盖额,int,保险应承担上限,数值
+Claim.csv,账单金额,int,医疗机构申报总金额,数值
+Claim.csv,支付金额,int,保险实际支付金额,数值
+Claim.csv,服务地点,str,服务发生场所 8 类,类别
+主体级派生,索赔次数 / 账单总额 / 账单均值 / 账单最大,-,频次与金额规模统计量,派生
+主体级派生,金额变异系数 / 最大单笔占比,-,金额离散度与集中度，刻画虚增与大小处方,派生
+主体级派生,涉及机构数 / 涉及诊断数 / 涉及服务类别数,-,行为广度，刻画冒名就医与分解住院,派生
+主体级派生,服务投保人数 / 人均账单额 / 人均索赔数,-,机构侧服务密度指标,派生
+主体级派生,H1/H2 索赔次数与账单额 / H2金额占比,-,上下半年口径，支撑类群迁移分析,派生

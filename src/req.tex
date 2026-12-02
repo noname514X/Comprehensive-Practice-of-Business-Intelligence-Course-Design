@@ -1,0 +1,530 @@
+% =====================================================================
+%  医疗保险金欺诈发现 —— 需求文档
+%  商务智能综合实训 · 项目实战
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[UTF8, fontset=none]{ctex}
+\usepackage{geometry}
+\geometry{left=2.6cm, right=2.6cm, top=2.6cm, bottom=2.6cm}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{colortbl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{ragged2e}
+\usepackage{tabularx}
+
+% ---------- 字体 ----------
+\setmainfont{Times New Roman}
+\setCJKmainfont{Songti SC}
+\setCJKsansfont{Heiti TC}
+\setCJKmonofont{Arial Unicode MS}
+
+% ---------- 颜色 ----------
+\definecolor{mainblue}{HTML}{1F4E79}
+\definecolor{midblue}{HTML}{2E75B6}
+\definecolor{lightblue}{HTML}{D9E5F1}
+\definecolor{accentred}{HTML}{C00000}
+\definecolor{graytext}{HTML}{595959}
+
+% ---------- 标题 ----------
+\titleformat{\section}{\color{mainblue}\sffamily\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\color{midblue}\sffamily\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\color{graytext}\sffamily\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing{\section}{0pt}{1.4em}{0.7em}
+\titlespacing{\subsection}{0pt}{1.1em}{0.5em}
+
+% ---------- 图表题注 ----------
+\captionsetup{font=small, labelfont={bf,color=mainblue}, labelsep=quad, skip=6pt}
+\captionsetup[table]{position=top}
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{graytext} 医疗保险金欺诈发现 · 需求文档}
+\fancyhead[R]{\small\color{graytext} 任务书 V1.0.0}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{mainblue}\leaders\hrule height \headrulewidth\hfill}}
+
+% ---------- 列表 ----------
+\setlist[itemize]{leftmargin=1.8em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=2em, itemsep=2pt, topsep=3pt}
+
+% ---------- 自定义环境 ----------
+\newcommand{\keyboxcolor}{mainblue}
+\newenvironment{keybox}{%
+  \begin{center}\begin{minipage}{0.92\linewidth}
+  \color{\keyboxcolor}\rule{\linewidth}{1.4pt}\\[-2pt]
+  \smallskip\color{black}
+}{\smallskip\color{\keyboxcolor}\rule{\linewidth}{1.4pt}\color{black}%
+  \end{minipage}\end{center}}
+
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\dd}[1]{\textbf{#1}}
+
+\begin{document}
+
+% ======================= 封面 =======================
+\begin{titlepage}
+\centering
+\vspace*{2.2cm}
+
+{\sffamily\color{graytext}\Large 商务智能综合实训 · 项目实战}\\[0.5cm]
+{\sffamily\color{mainblue}\zihao{0}\bfseries 医疗保险金欺诈发现}\\[0.5cm]
+{\sffamily\color{midblue}\zihao{3} 需求文档}\\[1.6cm]
+
+{\color{mainblue}\rule{\textwidth}{1.6pt}}\\[0.7cm]
+
+{\large\bfseries 项目背景、目标、数据说明、解决思路与落地计划}\\[0.4cm]
+{\color{graytext}\large 任务书版本：V1.0.0}
+
+\vspace{1.8cm}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}l@{\hspace{2.2cm}}l@{}}
+\textbf{项目名称} & 医疗保险金欺诈发现 \\
+\textbf{文档类型} & 需求文档（Requirements） \\
+\textbf{对应任务书} & 《医疗保险金欺诈发现项目任务书 V1.0.0》 \\
+\textbf{小组成员} & 23089056\quad 孙琉屿 \\
+                 & 23089057\quad 张伟杰 \\
+                 & 23089058\quad 王显辰 \\
+                 & 23089059\quad 熊佳毅 \\
+\textbf{分析日期} & 2026 年 12 月 \\
+\end{tabular}
+\end{center}
+
+\vfill
+
+\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{文档定位：}本需求文档描述项目的业务背景、目标范围、数据情况、总体解决思路与落地计划，
+是后续数据准备、特征工程、聚类建模与结果评估的\textbf{需求基线}。
+文档中所有功能与口径均来自任务书 V1.0.0，不额外引入任务书之外的业务假设。
+\end{keybox}
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ======================= 1 项目概述 =======================
+\section{项目概述}
+
+\subsection{项目背景}
+
+医疗保险快速发展的同时，赔付环节存在借助病案骗取基金的欺诈行为。投保人侧的典型手法包括
+超量购药转卖、重复报销、冒名就医；医疗机构侧的典型手法包括虚开药品、挂空床、
+大小处方虚增费用。这些行为共同推高了医保基金的赔付风险。
+
+欺诈模式多样且持续演化，单纯依靠固定规则难以覆盖全部形态：
+规则需要人工逐条维护、对新型手法的响应滞后，且容易产生大量误报。
+因此需要一种能够从\dd{历史行为数据}中自动归纳"正常形态"与"异常形态"的手段，
+把有限的人工核查资源集中到最值得核查的少量主体上。
+
+\subsection{项目意义}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{维度} & \textbf{价值说明} \\
+\midrule
+业务价值 & 辅助缩小人工核查范围，识别疑似欺诈投保人与医疗机构，降低基金不合理支出风险 \\
+技术价值 & 实践医保多表关联、欺诈特征构建、K-Means 聚类与轮廓系数／CH 指数评估等完整分析方法 \\
+社会价值 & 维护医保基金安全，促进保险行业健康发展 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{需求文档的读者与用途}
+
+\begin{itemize}
+  \item \textbf{指导教师／评审：}核对项目范围是否完整覆盖任务书，是否存在越界或缺失；
+  \item \textbf{组内成员：}确认各阶段输入／输出口径，作为分工与接口约定；
+  \item \textbf{业务复核方：}理解"疑似线索"的含义与处置边界，避免误读为定罪结论。
+\end{itemize}
+
+% ======================= 2 目标 =======================
+\section{项目目标}
+
+\subsection{总体目标}
+
+基于 Python 完成医疗保险相关数据的分析与机器学习建模：为投保人和医疗机构构建特征，
+采用 K-Means 聚类发现疑似欺诈行为，并对聚类结果进行性能度量与业务解读。
+
+\subsection{具体目标}
+
+\begin{enumerate}
+  \item \textbf{数据准备：}对投保人、医疗机构、索赔数据进行描述统计、清洗与可视化，
+        理解保险条款、治疗措施、年龄与机构类型等分布；
+  \item \textbf{特征工程：}结合业务理解，按上下半年等维度构建出险／索赔模式特征，
+        完成特征选择与变换；
+  \item \textbf{欺诈发现建模：}分别对投保人与医疗机构特征进行 K-Means 聚类，
+        结合类群差异与类群迁移识别疑似欺诈对象；
+  \item \textbf{结果评估与分析：}使用轮廓系数、Calinski-Harabasz 等指标评估聚类效果，
+        输出疑似名单并给出业务解释。
+\end{enumerate}
+
+\subsection{范围边界}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}p{3.2cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{范围} & \textbf{状态} & \textbf{说明} \\
+\midrule
+投保人主体建模 & 包含 & 对有索赔记录的投保人构建特征并聚类 \\
+医疗机构主体建模 & 包含 & 对有索赔记录的医疗机构构建特征并聚类 \\
+类群迁移分析 & 包含 & 以 H1／H2 半年切分做类群迁移 \\
+疑似名单输出 & 包含 & 输出投保人名单与医疗机构名单，附风险分与优先级 \\
+规则引擎／黑名单比对 & 不包含 & 本项目为无监督线索发现，不含规则库比对 \\
+监督学习（有标签）建模 & 不包含 & 数据本身无欺诈标签，无法监督训练 \\
+联网采集／外部数据接入 & 不包含 & 仅使用任务书提供的三张本地表 \\
+模型上线与系统集成 & 不包含 & 交付物为分析与文档，不含工程化部署 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================= 3 数据说明 =======================
+\section{数据说明}
+
+\subsection{数据源}
+
+数据位于项目 \texttt{数据/} 目录，三份 CSV 均为 \textbf{GBK} 编码，需显式指定编码读取。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{1.8cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{数据表} & \textbf{规模} & \textbf{业务含义} \\
+\midrule
+\texttt{Policy\_Holder.csv} & 400 行 $\times$ 5 列 & 投保人主档：编号、性别、年龄、保障计划、MED 类型 \\
+\texttt{Provider.csv} & 500 行 $\times$ 4 列 & 医疗机构主档：机构编号、大类、专科大类、地区码 \\
+\texttt{Claim.csv} & 9462 行 $\times$ 14 列 & 索赔流水：连接投保人与机构的业务事实表 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{核心字段与关联关系}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}p{3.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{字段} & \textbf{所属表} & \textbf{分析用途} \\
+\midrule
+投保人编号 & Policy\_Holder / Claim & 主体主键；关联投保人与索赔 \\
+机构编号 & Provider / Claim & 主体主键；关联机构与索赔 \\
+索赔编号 & Claim & 记录级主键，用于去重 \\
+账单金额 / 支付金额 & Claim & 金额特征；计算人均账单额、变异系数 \\
+住院开始/结束时间 & Claim & 计算住院总时长；切分 H1／H2 \\
+诊断 / 医疗机构服务类别 & Claim & 涉及诊断数；类别金额分布 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{数据质量现状与清洗要求}
+
+原始数据存在下列需要处理的问题（对应清洗阶段 C1--C7）：
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.3cm}p{4.0cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{编号} & \textbf{问题} & \textbf{处理要求} \\
+\midrule
+C1 & 索赔表存在完全重复行 & 去重，保留首条 \\
+C2 & 编号字段存在数值/字符串混用 & 统一为字符串主键，避免关联错位 \\
+C3 & 起止时间为字符串 & 解析为日期，越界记录标记异常 \\
+C4 & 时长与日期差不一致 & 保留记录并计入异常标志 \\
+C5 & 支付金额大于账单金额 & 标记异常，共 5 条，不直接删除 \\
+C6 & 孤儿记录（索赔端找不到主档） & 剔除，本次为 0 条 \\
+C7 & 需要上下半年切分 & 按住院开始时间划分 H1／H2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{关键业务口径}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{口径项} & \textbf{定义} \\
+\midrule
+清洗后索赔记录 & 原始 9462 条剔除 14 条重复行后为 9448 条 \\
+数据时间范围 & 2001-01-01 至 2001-12-31，单一完整年度 \\
+H1 / H2 & 1--6 月 / 7--12 月，H1 共 5283 条、H2 共 4165 条 \\
+活跃主体 & 全年至少有一笔索赔记录的主体；投保人 304/400，机构 411/500 \\
+沉默主体 & 全年零索赔：投保人 96 人、机构 89 家，保留在特征表但不参与聚类 \\
+账单金额合计 & 369\,118\,325 元；中位数 31\,893 元、均值 39\,068 元 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================= 4 解决思路 =======================
+\section{解决思路}
+
+\subsection{总体框架}
+
+采用"无监督聚类驱动的欺诈线索发现"流程，分三层组织：
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.2cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{层次} & \textbf{内容} \\
+\midrule
+数据层 & Policy\_Holder、Provider、Claim 三张业务表；清洗、关联、去重 \\
+特征层 & 面向投保人与医疗机构分别构建上下半年行为与金额类特征 \\
+模型层 & K-Means 分群 $+$ 指标选 K $+$ 类群迁移／高额异常解读 $+$ 疑似名单 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{分析建模流程}
+
+\begin{enumerate}
+  \item \textbf{数据准备：}完成描述统计与类型清洗，标准化编号与时间字段，
+        开展投保人／机构信息可视化分析；
+  \item \textbf{特征与建模：}构建并变换特征，分别对两类主体训练 K-Means；
+        比较不同 K 的评估指标，分析类群特征与迁移；
+  \item \textbf{结果输出：}汇总疑似欺诈投保人与医疗机构名单，撰写结果分析与优化建议。
+\end{enumerate}
+
+\subsection{特征工程思路}
+
+对两类主体分别构建 8 维特征，向量构成一致、口径一致，便于横向比较：
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}p{5.6cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{特征} & \textbf{投保人口径} & \textbf{机构口径} \\
+\midrule
+账单总额 & 该主体全年账单金额之和 & 同左 \\
+账单均值 & 账单总额 / 索赔次数 & 同左 \\
+索赔次数 & 全年索赔记录条数 & 同左 \\
+金额变异系数 & 账单金额标准差 / 均值 & 同左 \\
+最大单笔占比 & 最大单笔金额 / 账单总额 & 同左 \\
+住院总时长 & 各笔住院天数之和 & 同左 \\
+涉及机构数 & 该投保人就医的机构家数 & 服务该机构的投保人数 \\
+涉及诊断数 & 该投保人涉及的诊断种类数 & 该机构涉及的诊断种类数 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{关键方法学决策}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{决策点} & \textbf{选择与理由} \\
+\midrule
+变换方式 & 对金额类特征取 \texttt{log1p}。原始金额显著右偏
+（均值 39\,068 而中位数 31\,893），不变换则单一极端值主导欧氏距离 \\
+标准化 & 使用 \texttt{StandardScaler}，且 \textbf{H1／H2 两侧共享同一个 scaler 实例}，
+        保证两期特征在同一尺度上可比较 \\
+是否纳入静态属性 & 年龄、性别、保障计划、机构类型等静态属性\textbf{不参与距离计算}，
+        仅用于事后画像解释，避免无监督聚类被稀疏类别主导 \\
+聚类总体 & 只对\dd{活跃主体}聚类（投保人 304、机构 411）。
+        沉默主体全年零索赔，其特征向量无业务含义，纳入会污染簇中心 \\
+选 K 策略 & 综合评分 $0.40\times$轮廓系数 $+\,0.30\times$CH $+\,0.30\times(1-\mathrm{DB})$，
+        并施加最小簇规模下限 $\max(3,\,1\%\times n)$，避免出现只有个位数成员的"伪簇" \\
+迁移判定 & 用\textbf{全局模型}对 H2 特征预测所属簇（而非分别训练两期模型、
+        也非按质心匹配），保证上下半年簇编号语义一致 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================= 5 功能需求 =======================
+\section{功能需求}
+
+\subsection{功能点分解}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.2cm}p{3.4cm}>{\RaggedRight\arraybackslash}Xp{2.0cm}@{}}
+\toprule
+\textbf{编号} & \textbf{功能} & \textbf{验收标准} & \textbf{优先级} \\
+\midrule
+F1 & 三表载入与描述统计 & 输出各表规模、关键字段分布与清洗前后条数对比 & 高 \\
+F2 & 数据清洗 C1--C7 & 清洗日志完整可追溯，异常记录可计数 & 高 \\
+F3 & EDA 可视化 & 至少 6 张图覆盖金额分布、主体画像、时间趋势、类别分布 & 高 \\
+F4 & 数据字典 & 输出字段名、类型、含义、示例值的字典表 & 中 \\
+F5 & 投保人特征工程 & 输出投保人特征表，8 维指标齐全 & 高 \\
+F6 & 机构特征工程 & 输出机构特征表，8 维指标齐全 & 高 \\
+F7 & 选 K 评估 & 输出 K=2--8 的轮廓系数、CH、DB、簇内平方和、最小簇规模与综合评分 & 高 \\
+F8 & 投保人聚类建模 & 给出最优 K、簇规模、簇画像 z-score 差与业务量画像 & 高 \\
+F9 & 机构聚类建模 & 同上，机构侧另需给出各簇的机构类型构成 TOP3 & 高 \\
+F10 & 类群迁移分析 & 输出 H1/H2 迁移矩阵、四类迁移计数与名单 & 高 \\
+F11 & 风险分与优先级 & 风险分 0--100 归一化，划分高／中优先级 & 高 \\
+F12 & 疑似名单输出 & 输出投保人名单与机构名单，含风险特征说明与迁移类型 & 高 \\
+F13 & 结果评估与局限性 & 给出聚类效果评估、模型局限与优化建议 & 中 \\
+F14 & 复现保障 & 固定随机种子，显式给出特征口径与评估方式 & 高 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{非功能性需求}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{类别} & \textbf{要求} \\
+\midrule
+可复现 & 随机种子固定为 42；K-Means \texttt{n\_init=30}；
+        主要结论可由 \texttt{输出/代码/} 下的脚本一键复现 \\
+可读性 & 图表统一配色与命名，中文标签必须正常显示；结果表同时给出 CSV 与文档两种载体 \\
+可交付 & 全部产物落在项目目录内，路径固定为 \texttt{输出/}，不依赖外部服务 \\
+合规性 & 输出仅标注为\dd{疑似风险线索}，不构成欺诈认定；
+        全流程基于脱敏数据，不泄露个人身份信息 \\
+性能 & 全流程（清洗 + 特征 + 双主体聚类 + 迁移 + 出图）在普通笔记本上数分钟内完成 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================= 6 验收 =======================
+\section{验收标准}
+
+\subsection{交付物对照}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}p{2.0cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{任务书要求} & \textbf{状态} & \textbf{落地位置} \\
+\midrule
+EDA 报告、数据字典 & 完成 & \texttt{输出/图/} 14 张图；\texttt{输出/表/数据字典.csv} \\
+特征表、变换代码 & 完成 & \texttt{输出/表/投保人特征表.csv}、\texttt{机构特征表.csv}；Notebook 阶段 3 \\
+模型代码、选 K 与评估结果 & 完成 & \texttt{输出/表/投保人选K指标.csv}、\texttt{机构选K指标.csv} \\
+名单、迁移分析、结论 & 完成 & \texttt{输出/表/疑似欺诈投保人名单.csv}、\texttt{疑似欺诈医疗机构名单.csv}、迁移明细 \\
+Notebook、项目报告、PPT & 完成 & 见 \texttt{输出/项目报告.docx}、\texttt{输出/项目汇报.pptx} \\
+需求文档、项目说明 & 完成 & \texttt{输出/需求文档.docx}、\texttt{输出/项目说明.md} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{关键量化验收项}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.4cm}p{3.0cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{验收项} & \textbf{目标} & \textbf{说明} \\
+\midrule
+清洗完整性 & 重复行剔除 14 条，孤儿记录 0 条 & 清洗日志与运行输出一致 \\
+投保人最优 K & K=4 & 轮廓系数 0.4609，CH 280.4，DB 0.7286 \\
+机构最优 K & K=3 & 轮廓系数 0.3602，CH 207.7，DB 0.9218 \\
+最小簇规模约束 & 全部满足 & 各 K 下最小簇规模均不小于下限 \\
+迁移分析 & 投保人低→高 5 个（3.9\%） & 机构低→高 0 个，持续高风险 2 个 \\
+疑似名单 & 投保人 73 人 + 机构 5 家 & 合计 78 条，均带风险分与风险特征说明 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================= 7 风险 =======================
+\section{风险与应对}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{4.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{风险} & \textbf{表现} & \textbf{应对} \\
+\midrule
+金额右偏 & 极端大额主体主导距离计算 & 取 \texttt{log1p} 后再标准化 \\
+类别不平衡 & 沉默主体拉偏簇中心 & 只对活跃主体聚类，沉默主体仅保留在特征表 \\
+K 值选择主观 & 单指标易被极值主导 & 三指标加权综合评分 $+$ 最小簇规模下限 \\
+迁移不可比 & 两期分别训练则簇编号不可对齐 & 用全局模型对 H2 预测，统一簇编号语义 \\
+小簇失真 & 出现个位数成员的伪簇 & 施加 $\max(3,\,1\%\times n)$ 的规模下限约束 \\
+结论被过度解读 & 把聚类结果当成欺诈认定 & 全部产物统一标注"疑似线索，需人工核查" \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================= 8 落地计划 =======================
+\section{落地计划}
+
+\subsection{分工与阶段安排}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}p{3.2cm}p{2.2cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{阶段} & \textbf{负责人} & \textbf{主要产出} & \textbf{依赖} \\
+\midrule
+阶段 0 业务理解与数据探索 & 孙琉屿 & 任务书解读、技术方案、数据字典 & 任务书 V1.0.0 \\
+阶段 1 数据清洗 & 张伟杰 & 清洗日志、清洗后三表 & 阶段 0 \\
+阶段 2 EDA 与可视化 & 张伟杰 & 6+ 张 EDA 图表、阶段解读 & 阶段 1 \\
+阶段 3 特征工程 & 张伟杰 & 双主体特征表、变换代码 & 阶段 2 \\
+阶段 4 聚类建模与选 K & 王显辰 & 选 K 指标表、簇画像、聚类图 & 阶段 3 \\
+阶段 5 类群迁移分析 & 王显辰 & 迁移矩阵、迁移明细 & 阶段 4 \\
+阶段 6 名单与评价 & 熊佳毅 & 疑似名单、风险分、结果评估 & 阶段 5 \\
+阶段 7 报告与答辩材料 & 熊佳毅 & 项目报告、汇报 PPT、汇报稿 & 阶段 6 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{后续可扩展方向}
+
+\begin{itemize}
+  \item 引入业务规则库与聚类结果做交叉验证，降低误报；
+  \item 特征中补充时间衰减因子与就诊间隔，刻画短期爆发式异常；
+  \item 将迁移检测从"半年"细化到"月"，捕获更早的迁移信号；
+  \item 在积累标注数据后，用聚类结果初始化有监督模型，做误报率校准。
+\end{itemize}
+
+% ======================= 9 附 =======================
+\appendix
+\section{术语表}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{术语} & \textbf{含义} \\
+\midrule
+K-Means & 基于欧氏距离的划分式聚类算法，需预先指定簇数 K \\
+轮廓系数 & 衡量样本与其所在簇及最近邻簇之间分离程度的指标，取值 $[-1,1]$，越大越好 \\
+CH 指数 & Calinski-Harabasz 指数，簇间离散度与簇内离散度之比，越大越好 \\
+DB 指数 & Davies-Bouldin 指数，簇内紧密度与簇间分离度之比，越小越好 \\
+类群迁移 & 同一主体在两个时间切面上所属簇的变化情况 \\
+活跃主体 & 全年至少有一笔索赔记录、参与聚类建模的主体 \\
+风险分 & 基于特征 z-score 与簇归属加权的个体风险评分，簇内归一化到 0--100 \\
+疑似线索 & 模型输出的待核查提示，不构成欺诈认定 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

@@ -1,0 +1,567 @@
+% =====================================================================
+%  医疗保险金欺诈发现 —— 小组汇报稿（4 人分工）
+%  商务智能综合实训 · 项目实战
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[UTF8, fontset=none]{ctex}
+\usepackage{geometry}
+\geometry{left=2.4cm, right=2.4cm, top=2.3cm, bottom=2.2cm}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{colortbl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{ragged2e}
+\usepackage{tabularx}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---------- 字体 ----------
+\setmainfont{Times New Roman}
+\setCJKmainfont{Songti SC}
+\setCJKsansfont{Heiti SC}
+\setCJKmonofont{Arial Unicode MS}
+
+% ---------- 颜色 ----------
+\definecolor{mainblue}{HTML}{1F4E79}
+\definecolor{midblue}{HTML}{2E75B6}
+\definecolor{lightblue}{HTML}{D9E5F1}
+\definecolor{accentred}{HTML}{C00000}
+\definecolor{accentgold}{HTML}{B8860B}
+\definecolor{graytext}{HTML}{595959}
+\definecolor{paleblue}{HTML}{F2F7FB}
+\definecolor{palered}{HTML}{FDF3F2}
+\definecolor{palegold}{HTML}{FDF8EE}
+
+% ---------- 标题 ----------
+\titleformat{\section}{\color{mainblue}\sffamily\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\color{midblue}\sffamily\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing{\section}{0pt}{1.3em}{0.6em}
+\titlespacing{\subsection}{0pt}{1.0em}{0.4em}
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{graytext} 医疗保险金欺诈发现 · 小组汇报稿}
+\fancyhead[R]{\small\color{graytext} 任务书 V1.0.0}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{mainblue}\leaders\hrule height \headrulewidth\hfill}}
+
+\setlist[itemize]{leftmargin=1.8em, itemsep=3pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=2em, itemsep=3pt, topsep=3pt}
+
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\dd}[1]{\textbf{#1}}
+
+\newcommand{\keyboxcolor}{mainblue}
+\newenvironment{keybox}{%
+  \begin{center}\begin{minipage}{0.94\linewidth}
+  \color{\keyboxcolor}\rule{\linewidth}{1.4pt}\\[-2pt]
+  \smallskip\color{black}
+}{\smallskip\color{\keyboxcolor}\rule{\linewidth}{1.4pt}\color{black}%
+  \end{minipage}\end{center}}
+
+% ---------- 演讲者框 ----------
+\newtcolorbox{speaker}[2][]{%
+  enhanced, breakable,
+  colback=paleblue, colframe=mainblue, boxrule=0.8pt,
+  left=4pt, right=4pt, top=3pt, bottom=3pt,
+  arc=2pt,
+  fonttitle=\sffamily\bfseries\small,
+  title={#2},
+  #1
+}
+
+\newtcolorbox{stage}[1]{%
+  enhanced, breakable,
+  colback=lightblue, colframe=midblue, boxrule=0pt,
+  leftrule=3pt,
+  left=6pt, right=6pt, top=3pt, bottom=3pt,
+  arc=0pt, fontupper=\sffamily\bfseries\color{mainblue}\small,
+  title={#1}
+}
+
+\newcommand{\say}[1]{\par\noindent #1\par\vspace{2pt}}
+
+\begin{document}
+
+% ======================= 封面 =======================
+\begin{titlepage}
+\centering
+\vspace*{2.2cm}
+
+{\sffamily\color{graytext}\Large 商务智能综合实训 · 项目实战}\\[0.5cm]
+{\sffamily\color{mainblue}\zihao{0}\bfseries 医疗保险金欺诈发现}\\[0.5cm]
+{\sffamily\color{midblue}\zihao{3} 小组汇报稿（四人分工）}\\[1.2cm]
+
+{\color{mainblue}\rule{\textwidth}{1.6pt}}\\[0.8cm]
+
+{\large\bfseries 基于无监督聚类的欺诈线索挖掘与类群迁移分析}\\[0.5cm]
+{\color{graytext}\large 任务书版本 V1.0.0}
+
+\vspace{1.4cm}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.7}
+\begin{tabular}{@{}l@{\hspace{2.6cm}}l@{}}
+\textbf{编号} & \textbf{姓名} \\
+23089056 & 孙琉屿 \\
+23089057 & 张伟杰 \\
+23089058 & 王显辰 \\
+23089059 & 熊佳毅 \\
+\end{tabular}
+\end{center}
+
+\vfill
+
+\begin{center}
+\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{汇报分工：}孙琉屿（项目设计与数据接入）· 张伟杰（清洗、EDA 与特征工程）·
+王显辰（聚类建模与类群迁移）· 熊佳毅（风险名单、评价与结论）。
+汇报时长约 15 分钟。
+\end{keybox}
+\end{center}
+
+\end{titlepage}
+
+% ======================= 使用说明 =======================
+\section{使用说明与时间分配}
+
+本讲稿依据《医疗保险金欺诈发现项目任务书 V1.0.0》编写，与《项目汇报.pptx》17 页幻灯片严格对应。
+四人按\textbf{「数据 → 特征 → 建模 → 结论与答辩」}分工，各自负责的幻灯片页码已在下表标注，
+交接时使用固定衔接语，保证连贯性。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.9cm}p{1.9cm}p{1.9cm}p{4.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{序号} & \textbf{姓名} & \textbf{时长} & \textbf{负责幻灯片} & \textbf{核心职责} \\
+\midrule
+1 & 孙琉屿 & 3.5 min & P1--P5（封面、目录、背景、技术路线、数据概览） & 项目总体设计与任务理解、数据接入与清洗治理 \\
+2 & 张伟杰 & 3.5 min & P6--P8（清洗、EDA、特征工程） & 数据质量治理、探索性分析、特征体系与建模总体 \\
+3 & 王显辰 & 4.0 min & P9--P12（选 K、投保人聚类、机构聚类、迁移分析） & 无监督聚类建模与类群迁移分析 \\
+4 & 熊佳毅 & 3.5 min & P13--P17（名单、评价、结论、局限、致谢） & 风险名单产出、模型评价、业务结论与答辩预案 \\
+\midrule
+\rowcolor{palegold}
+\multicolumn{5}{@{}l@{}}{\small 合计约 14.5 分钟，另留 0.5--1 分钟机动时间；如时间紧张，压缩 P3 背景页与 P12 迁移矩阵页的讲解。} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keybox}
+\textbf{统一开场白（孙琉屿）：}
+各位老师好，我们是第 03 组，汇报题目是《医疗保险金欺诈发现》。
+本项目基于三张脱敏医保业务表，用无监督聚类方法挖掘欺诈线索，
+下面由我先介绍项目背景与技术路线，然后请张伟杰同学汇报数据与特征，
+王显辰同学汇报建模，熊佳毅同学汇报结论与建议。
+\end{keybox}
+
+% ======================= 第一部分 =======================
+\section{第一部分（孙琉屿）：项目背景与任务理解}
+
+\begin{stage}{对应幻灯片 P1--P5 ｜ 建议时长 3 分 30 秒}
+
+\subsection*{开场与项目定位}
+
+\say{各位老师好。我们这一组是第 03 组，汇报的题目是《医疗保险金欺诈发现》。
+这是一个商务智能综合实训的项目实战。我们拿到的是三张脱敏的医疗保险业务表，
+400 名投保人、500 家医疗机构、9462 条索赔记录，时间跨度是 2001 年全年。}
+
+\say{做这个项目之前，我们先明确一个前提：数据里\textbf{没有欺诈标签}。
+所以我们做的不是监督分类，而是\textbf{无监督聚类}——
+不判定谁骗保，而是刻画「正常医保行为长什么样」，
+再把行为明显偏离主体的那些人挑出来，排在最前面供人工核查。}
+
+\subsection*{业务痛点与识别抓手}
+
+\say{我们把常见的欺诈形态拆成五个维度，每一个维度都对应一组可以从数据里算出来的行为信号。
+请老师留意最右边这一列，这是我们后面所有特征设计的出发点。}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.0cm}p{4.3cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{欺诈维度} & \textbf{典型形态} & \textbf{我们用的行为信号} \\
+\midrule
+频次异常 & 短期高频次、拆分式就医 & 索赔次数、活跃天数、涉及机构数 \\
+金额异常 & 大额、重复、虚高计费 & 账单总额、均值、最大单笔占比 \\
+结构异常 & 单一机构或单一诊断高度集中 & 涉及机构数、涉及诊断数、金额变异系数 \\
+时间异常 & 阶段内突击、半年间突变 & H1/H2 频次与金额、类群迁移 \\
+对象异常 & 医院端服务量远超同类 & 服务投保人数、人均账单额 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{总体技术路线}
+
+\say{整个流程是七步。这里我要特别强调第 4 步和第 6 步，因为这是我们在做的时候
+踩过坑、然后调整过的地方。}
+
+\begin{enumerate}
+\item \textbf{数据接入}：三张表按 GBK 编码读取并装载；
+\item \textbf{清洗治理}：七条规则，每条都记录命中行数并留日志；
+\item \textbf{EDA 探查}：从规模、金额、时间、结构四个角度摸底；
+\item \textbf{特征工程}：构造六维行为特征，做 log1p 变换与标准化；
+\item \textbf{无监督聚类}：投保人选出 K=4，机构选出 K=3；
+\item \textbf{迁移分析}：用全样本模型预测上下半年，得到迁移矩阵；
+\item \textbf{风险名单}：风险分排序，按优先级输出核查清单。
+\end{enumerate}
+
+\subsection*{交给下一位}
+
+\say{以上是项目背景与技术路线。下面请\textbf{张伟杰}同学，
+他负责数据清洗、探索性分析和特征工程，把数据是怎么变成「能聚类的特征矩阵」的讲清楚。}
+
+% ======================= 第二部分 =======================
+\end{stage}
+
+\section{第二部分（张伟杰）：数据、EDA 与特征工程}
+
+\begin{stage}{对应幻灯片 P6--P8 ｜ 建议时长 3 分 30 秒}
+
+\subsection*{数据质量与清洗治理}
+
+\say{我接手的是数据这一段。我们的原则是\textbf{可追溯、不臆测、不静默}——
+每条规则都写进清洗日志，命中多少行一目了然；
+只剔除「确定错误」的记录，对「可疑但无法判定」的只打标志位、保留原值。}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.1cm}p{3.3cm}p{3.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{编号} & \textbf{规则} & \textbf{依据} & \textbf{执行结果} \\
+\midrule
+C1 & 完全重复行剔除 & 同一索赔编号下的完全相同记录 & 剔除 14 行，剩 9448 行 \\
+C2 & 主键标准化为字符串 & 编号为整型，统一后避免精度与前导零问题 & 3 张表主键全部转 str \\
+C3 & 日期解析与校验 & 住院起止时间需可解析且落在年度内 & 解析失败 0 条，范围 2001-01-01 至 12-31 \\
+C4 & 住院时长一致性 & 时长与起止日期差值应一致（容差 2 天） & 不一致 0 条，异常计入标志位 \\
+C5 & 支付/账单金额校验 & 支付总额不应超过账单总额 & 异常 5 条已标记；报销率中位数 0.9715 \\
+C6 & 孤儿记录清理 & 索赔的投保人与机构必须存在于主表 & 孤儿投保人 0、孤儿机构 0 \\
+C7 & 半年标签派生 & 按住院开始时间月份划分 H1 / H2 & H1 5283 条，H2 4165 条 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\say{这里我想强调 C5。我们发现 5 条记录支付总额大于账单总额，这显然不对，
+但它究竟是录入错误还是业务上存在合法的超付场景，我们无从判断，
+所以我们的做法是\textbf{标记而不删除}，把判断权留给业务方。}
+
+\subsection*{探索性分析的三个关键结论}
+
+\say{EDA 部分我们围绕四个问题设计：多少主体有索赔、金额分布什么样、时间上有无突变、
+哪些业务类别的金额偏高。三个结论直接决定了后面的建模方式。}
+
+\begin{enumerate}
+\item \textbf{金额显著右偏}：账单金额中位数 31893 元，均值 39068 元，少数主体金额极大。
+    结论是必须做 log1p 变换加标准化，否则一个极端值就能主导欧氏距离。
+\item \textbf{主体活跃度悬殊}：400 名投保人中只有 304 人有索赔（76\%），
+    500 家机构中只有 411 家有索赔（82\%）。
+    结论是沉默主体不能进聚类，否则模型会把「没有行为」当成一种行为。
+\item \textbf{单笔均价几乎没有差异}：各主体的平均单笔金额簇间 z 值在 ±0.15 以内。
+    真正区分主体的是\textbf{索赔频次与累计规模}，这一点直接决定了我们特征体系的取舍。
+\end{enumerate}
+
+\subsection*{特征体系与一个方法学决策}
+
+\say{基于以上三条，我们构造了六个维度的特征：频次、规模、结构、密度、时间、分布。
+每个维度落到 1 到 4 个具体指标，最终投保人和机构各取 8 维进入聚类。}
+
+\say{这里有一个我们想特别分享的\textbf{方法学决策}。
+我们的第一版把性别、保障计划、机构大类这些静态属性做 One-Hot 一起放进距离计算，
+结果投保人的轮廓系数只有 0.32。
+后来我们把这些静态属性从距离计算里拿掉，只保留它们做事后的业务画像解读，
+轮廓系数提升到 \textbf{0.4609}。}
+
+\say{我们的理解是：静态属性区分的是「这个人是谁」，
+而欺诈线索关心的是「这个人的行为像不像」——
+后者才是我们真正要做聚类的对象。}
+
+\begin{keybox}
+\textbf{建模总体与预处理要点}
+\begin{itemize}
+\item \textbf{总体口径}：只对活跃主体聚类。投保人 304/400，机构 411/500；沉默主体保留在特征表中并单列标记。
+\item \textbf{偏态处理}：账单总额、账单均值、住院总时长先做 log1p。
+\item \textbf{标准化}：StandardScaler，且\textbf{上下半年共用同一个 scaler 实例}，保证两侧特征可比。
+\item \textbf{可复现}：随机种子 42，n\_init=30。
+\end{itemize}
+\end{keybox}
+
+\subsection*{交给下一位}
+
+\say{数据经过清洗、探索和特征工程之后，就变成了一张能聚类的特征矩阵。
+下面请\textbf{王显辰}同学，他负责本次项目的核心建模部分——投保人和机构的聚类，
+以及类群迁移分析。}
+
+% ======================= 第三部分 =======================
+\end{stage}
+
+\section{第三部分（王显辰）：聚类建模与类群迁移}
+
+\begin{stage}{对应幻灯片 P9--P12 ｜ 建议时长 4 分}
+
+\subsection*{选 K 的依据}
+
+\say{聚类数 K 怎么定？如果只看单个指标，很容易选出不同的答案。
+我们用的是\textbf{三指标综合评分}：轮廓系数、CH 指数、DB 指数加权合成，
+再加一条最小簇规模的业务约束。}
+
+\say{综合评分的公式是 0.40 乘归一化轮廓系数，加 0.30 乘归一化 CH 指数，
+加 0.30 乘（1 减归一化 DB 指数）。
+另外我们要求最小簇规模不小于 max(3, 1\% 的样本量)，
+这条约束是为了避免出现只含一两个样本的「噪声簇」——那种簇在统计上存在，但在业务上没法解读。}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+\textbf{K} & \textbf{轮廓系数} & \textbf{CH 指数} & \textbf{DB 指数} & \textbf{最小簇} & \textbf{簇规模} & \textbf{综合评分} \\
+\midrule
+2 & 0.4178 & 255.41 & 0.8551 & 93 & 211 / 93 & 0.5246 \\
+3 & 0.4561 & 301.21 & 0.8609 & 51 & 51 / 177 / 76 & 0.8693 \\
+\rowcolor{paleblue}4 & \textbf{0.4609} & 280.45 & \textbf{0.7286} & 25 & 175 / 73 / 25 / 31 & \textbf{0.8896} \\
+5 & 0.3510 & 289.40 & 0.9253 & 24 & 102 / 63 / 24 / 27 / 88 & 0.4582 \\
+6 & 0.3167 & 273.51 & 1.0575 & 24 & 27 / 44 / 24 / 91 / 48 / 70 & 0.1610 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\say{K=4 的时候，轮廓系数达到峰值 0.4609，同时 DB 指数取到最低值 0.7286——
+内部紧致度和类间分离度同时最优；最小簇还有 25 个人，业务上完全讲得通。
+K 继续往上走，轮廓系数断崖式下跌，DB 指数上升，典型的过拟合。
+所以投保人我们定 K=4。}
+
+\subsection*{投保人聚类结果}
+
+\say{这是投保人的四个簇。左边是 PCA 二维投影，右边是簇画像热力图，
+颜色代表该簇在每个特征上相对全体的 z-score 差。}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.9cm}p{1.2cm}p{1.6cm}p{2.0cm}p{2.0cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{簇} & \textbf{人数} & \textbf{金额占比} & \textbf{人均索赔次数} & \textbf{涉及机构均值} & \textbf{画像解读} \\
+\midrule
+0 & 175 & 25.1\% & 13.7 & 3.1 & 普通多数派：低频、分散就医 \\
+\rowcolor{palered}1 & \textbf{73} & \textbf{74.1\%} & \textbf{95.6} & \textbf{11.0} & 高频高额型：疑似风险主体 \\
+2 & 25 & 0.2\% & 1.4 & 1.1 & 零星低额型：偶发小额 \\
+3 & 31 & 0.6\% & 1.3 & 1.0 & 单笔大额型：一次高额 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\say{请注意这一行的对比：簇 1 只有 73 个人，占活跃投保人的 24\%，
+却贡献了 \textbf{74.1\% 的账单金额}。
+热力图上它的高频次、涉及机构数、涉及诊断数都是显著正值，
+说明这些人频繁就医、而且分散在很多家机构、涉及多种诊断——
+这正是「拆分式就医」在行为上的典型形态。
+
+另外两个簇也值得解释，它们不是「小」而是「形态不同」：
+簇 2 是零星小额外，簇 3 是单笔大额型，
+它们的特征差异恰恰说明聚类是有区分度的，不是在做无意义的切分。}
+
+\subsection*{医疗机构聚类结果}
+
+\say{机构侧我们选出 K=3。簇 0 有 258 家，是主体机构；簇 1 有 148 家，是低频小额；
+簇 2 \textbf{只有 5 家}，但贡献了 12.2\% 的金额。}
+
+\say{这 5 家里面有 4 家是医院、1 家是转运门诊，
+人均服务投保人数 36.2 人、涉及诊断数高达 6.4 倍标准差、索赔次数 5.7 倍标准差。
+它们不是「个体异常」而是「服务规模离群」——这是机构侧最核心的发现。}
+
+\subsection*{类群迁移分析}
+
+\say{最后是时间维度的分析。我们的目标是看出谁的行为在半年之间发生了变化。}
+
+\say{这里的方法我们踩过一个坑。第一版是 H1 训一个模型、H2 训一个模型，
+然后把两个模型的簇做质心匹配。但聚类的簇编号本身是任意的，
+两个独立训练的模型簇序完全可能对不上，匹配非常脆弱。
+最后我们改成：\textbf{两个半年都只用全样本训练出来的那一个模型去 predict}。
+这样两个半年的簇标签天然同义，根本不需要匹配。}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{主体类型} & \textbf{可比主体数} & \textbf{低$\to$高} & \textbf{持续高风险} & \textbf{高$\to$低} & \textbf{稳定正常} \\
+\midrule
+投保人 & 129 & 5（3.9\%） & 32 & 19 & 73 \\
+医疗机构 & 306 & 0（0.0\%） & 2 & 2 & 302 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\say{投保人层面有 \textbf{5 个人从正常簇迁到了风险簇}，
+另外有 19 个人从风险簇回落。
+这个区分很重要：「一直可疑」和「突然变可疑」在业务上的处置方式不一样。
+机构侧上下半年没有出现低到高的迁移，说明高风险机构的特征是长期稳定的。}
+
+\subsection*{交给下一位}
+
+\say{以上是建模部分，聚类结果最终要落到一份可以执行的核查名单上。
+下面请\textbf{熊佳毅}同学，汇报名单是怎么生成的、模型效果怎么评价，
+以及我们从中学到了什么。}
+
+% ======================= 第四部分 =======================
+\end{stage}
+
+\section{第四部分（熊佳毅）：风险名单、评价与结论}
+
+\begin{stage}{对应幻灯片 P13--P17 ｜ 建议时长 3 分 30 秒}
+
+\subsection*{风险分与名单生成}
+
+\say{聚类到的是「群」，但核查需要的是「人」。所以我们在簇的基础上又做了一层个体风险分。}
+
+\say{风险分的构造是：先把每个个体的关键指标算成 z-score，按权重加权；
+再叠加一个簇加成项——因为处于风险簇本身就构成风险；
+最后在这个风险簇内部归一化到 0 到 100 分。这样分值既有个体可比性，
+又能反映簇的整体水平。}
+
+\say{名单按分值分成三档：高优先级 14 名投保人加 2 家机构，
+中优先级 18 名投保人，一般 41 名投保人加 3 家机构。
+合计 \textbf{78 个疑似主体}。}
+
+\say{这里我们特别想说明名单顶部的几位。排名第一的投保人 58100033373，
+全年 152 次索赔、546 万元账单，涉及诊断数、索赔次数、涉及机构数都是 3 倍标准差以上，
+风险分 100.00，属于持续高风险。机构侧 10023015819 风险分 100.00，
+服务投保人数达 10.3 倍标准差。}
+
+\subsection*{模型评价}
+
+\say{评价我们从四个维度做：}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.2cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{维度} & \textbf{评价} \\
+\midrule
+内部一致性 & 轮廓系数 0.4609（投保人）/ 0.3602（机构）；DB 指数在最优 K 处取得最小值 \\
+业务可解释 & 每个簇都能用「频次、规模、集中度、时间」四句话说清楚，且能对应到真实机构类型 \\
+稳健性 & 随机种子 42、n\_init=30，多次重启结果一致；迁移分析用全局模型规避簇序漂移 \\
+可复现 & 全流程 notebook 一键重跑；清洗日志、选 K 指标、评估 JSON 全部落盘 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{主要结论}
+
+\begin{enumerate}
+\item 金额右偏加主体活跃度悬殊，\textbf{决定了聚类必须先做 log1p 变换并排除沉默主体}，否则结论直接失真；
+\item 投保人最优 K=4：73 人属于高频高额群，占用 24\% 的活跃主体却消耗 74\% 的账单金额；
+\item 机构最优 K=3：5 家机构人均服务 36.2 人、索赔次数 5.7 倍标准差，是服务规模离群群体；
+\item 半年迁移揭示 5 名投保人行为由正常转为高风险，具备明确的时间维度可疑性；
+\item 聚类不产出欺诈标签，但把 \textbf{78 个主体从 704 个活跃主体中筛出并完成优先级排序}。
+\end{enumerate}
+
+\subsection*{业务建议}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{建议} & \textbf{具体动作} \\
+\midrule
+立即核查（14 投保人 + 2 机构） & 调阅病历、结算明细与用药清单，核验是否存在拆分就医、挂床、过度诊疗 \\
+季度重点名单（18 投保人） & 持续跟踪就医频次与机构集中度，设置阈值触发自动预警 \\
+对 5 家医院开展专项审查 & 核验服务量与住院指征，重点关注跨地区集中转诊 \\
+建立常态化监测模型 & 每季度重跑一次，把类群迁移作为早期预警信号 \\
+补充外部数据提升判别力 & 接入疾病谱、医师资质与药品目录，补充「正常高费用」参照系 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{局限性：我们必须诚实说明的边界}
+
+\say{最后请老师批评指正，我们把局限也一并说明白。}
+
+\begin{enumerate}
+\item \textbf{无监督不等于欺诈认定}。聚类刻画的是行为相似性，
+    名单只能作为核查线索，不能直接作为处罚依据。
+\item \textbf{单年数据缺乏趋势外推能力}。我们只有 2001 一年数据，
+    半年切分是年内对比，无法替代多年趋势建模。
+\item \textbf{未接入临床语义}。诊断编码没有和病种严重程度关联，
+    「正常的高费用」和「异常的高费用」仍然需要人工甄别。
+\item \textbf{机构簇 2 样本量偏小}。只有 5 家，我们的结论是「离群信号」，
+    而不是「稳定规律」，建议扩大观察期再下定论。
+\end{enumerate}
+
+\subsection*{结束语}
+
+\say{以上就是我们组的全部工作。
+总结一句话：\textbf{我们没有判定谁是欺诈，而是把 78 个值得核查的主体从 704 个主体里筛出来，
+并按优先级排好了序。}模型的输出是一份可执行的核查清单，而不是一份定罪名单。}
+
+\say{感谢各位老师的聆听，欢迎批评指正。}
+
+% ======================= 应急预案 =======================
+\end{stage}
+
+\section{答辩预案}
+
+\subsection*{高频问答}
+
+\begin{longtable}{@{}p{5.2cm}p{10.0cm}@{}}
+\toprule
+\textbf{提问} & \textbf{建议回答要点} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{提问} & \textbf{建议回答要点} \\
+\midrule
+\endhead
+为什么用聚类而不是监督学习？ & 数据中没有欺诈标签，无监督是唯一可行的起点。我们的产出定位是「线索优先级」，不是「欺诈判定」。 \\
+轮廓系数 0.46 是不是偏低？ & 这是真实的组内结构水平。我们做过对照：把静态属性放进距离计算时只有 0.32。评价不能脱离数据规模与噪声水平看，且我们同时用了 CH、DB 两个指标交叉验证。 \\
+选 K 会不会过拟合？ & 我们加了两重约束：三指标综合评分，以及最小簇规模下限 max(3, 1\%·n)。K=4 时最小簇 25 人，业务可解读；K$\ge$5 综合评分断崖下跌。 \\
+为什么排除零索赔主体？ & 零索赔主体的所有特征都是常数或 0，纳入后会把「无行为」聚成一群，扭曲距离度量。我们保留它们在特征表中并单列标记，只是不让它们参与聚类。 \\
+名单里是不是全是欺诈？ & 不是。这是行为离群线索。正常的高龄、重病、多病共存人群也会落入高频高额簇，所以名单必须经过人工核查，这一步我们无法替代。 \\
+半年迁移结论是否稳健？ & 我们用全样本模型预测两侧，标签天然同义，规避了簇序漂移。而且机构侧迁移数为 0，说明结论对方法选择不敏感。 \\
+数据只有一年，能推广吗？ & 我们的结论限于年内行为模式。方法论（特征体系、选 K、迁移分析）可以迁移到多年数据，但阈值需要重新标定。 \\
+为什么用 log1p 而不是 z-score 就够了？ & z-score 对极端值本身也会被拉偏，log1p 先在原始尺度上压缩长尾，z-score 再做等方差化，两步各自解决一个不同的问题。 \\
+4 个人的分工具体是什么？ & 孙琉屿负责项目设计与数据接入，张伟杰负责清洗、EDA 与特征工程，王显辰负责聚类与迁移建模，我负责名单、评价与结论。 \\
+代码能复现吗？ & 可以。随机种子 42、n\_init=30，notebook 可一键重跑，同时导出了等价 .py 脚本；清洗日志、选 K 指标、评估指标 JSON 全部落盘供核验。 \\
+\bottomrule
+\end{longtable}
+
+\subsection*{现场演示顺序（若老师要求）}
+
+\begin{enumerate}
+\item 打开《医疗保险金欺诈发现\_分析建模.ipynb》，定位\textbf{阶段 1：数据清洗}，
+    展示清洗日志输出与三表规模变化；
+\item 跳到\textbf{阶段 4：投保人聚类}，展示不同 K 的评估指标表与综合评分曲线；
+\item 展示\textbf{阶段 8：指标固化}，打开 \texttt{输出/表/聚类评估指标.json}，
+    说明报告与 PPT 的所有数字都引用自这一份文件；
+\item 打开 \texttt{输出/表/疑似欺诈投保人名单.csv}，展示可直接导入业务系统的字段结构。
+\end{enumerate}
+
+\subsection*{时间调整预案}
+
+\begin{itemize}
+\item \textbf{超时 1 分钟以上}：压缩 P3（业务痛点表改为口头一句带过）与 P12（迁移矩阵只讲投保人的 5 人迁移）；
+\item \textbf{提前完成}：补充演示 P9 的选 K 曲线，说明三指标交叉验证的过程；
+\item \textbf{老师中途提问}：优先用「高频问答」速答，把完整解释留在答疑环节，避免打乱汇报节奏。
+\end{itemize}
+
+\end{document}
