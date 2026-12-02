@@ -24,3 +24,8 @@ venv/
 数据.zip
 数据/
 输出/数据源/clean_media.csv
+
+# 转换失败的 PDF（LibreOffice 缺中文字形，仅留档）
+文档/_坏掉的PDF/
+*.aux
+*.out

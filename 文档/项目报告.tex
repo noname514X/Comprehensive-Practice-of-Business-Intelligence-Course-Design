@@ -50,13 +50,13 @@
 \vspace{1.4cm}
 \begin{center}
 \renewcommand{\arraystretch}{1.9}
-\begin{tabular}{>{\centering\arraybackslash}p{4.2cm} >{\centering\arraybackslash}p{8.5cm}}
+\begin{tabular}{>{\centering\arraybackslash}p{4.2cm} p{8.5cm}}
 项目名称 & 基于机器学习的用户电影偏好挖掘与推荐研究 \\
 任务书版本 & 《用户电影偏好挖掘与推荐研究项目任务书 V1.0.0》 \\
-小组成员 & 23089056\quad 孙琉屿 \\
-           & 23089057\quad 张伟杰 \\
-           & 23089058\quad 王显辰 \\
-           & 23089059\quad 熊佳毅 \\
+小组成员 & 23089056 孙琉屿 \\
+           & 23089057 张伟杰 \\
+           & 23089058 王显辰 \\
+           & 23089059 熊佳毅 \\
 交付日期 & \today \\
 数据来源 & 华南某广电运营数据（收视、订购、账单、支付、用户状态） \\
 \end{tabular}
@@ -141,7 +141,7 @@
 \textbf{序号} & \textbf{任务书要求} & \textbf{本项目完成情况} \\
 \midrule
 1 & 数据探索与预处理：清洗收视、订单、账单、支付与用户状态数据，过滤特殊线路与政企用户，处理待机无效与重复收视记录 &
-7 张表全量清洗；制定并执行 7 条清洗规则，剔除无效时长、切台噪声、待机记录、重复收视、广播特殊线路、政企用户与孤儿记录；输出清洗漏斗与 EDA 报告 \\
+7 张表全量清洗；制定并执行 8 条清洗规则，剔除无效时长、切台噪声、待机记录、重复收视、广播特殊线路、政企用户与孤儿记录；输出清洗漏斗与 EDA 报告 \\
 2 & 构建标签库：按 MECE 原则构建客户标签与产品标签，覆盖基本特征、业务特征与兴趣爱好等维度 &
 产品标签 12 类形态 $\times$ 49 类题材；客户标签 36 字段，按基本特征/业务特征/兴趣爱好/分层标签四维度组织；两张标签字典表 \\
 3 & 构建用户画像：以家庭/用户为单位聚合标签，形成可检索、可分析的用户收视偏好视图 &
@@ -196,18 +196,18 @@
 \begin{enumerate}
   \item \textbf{时长单位为毫秒。}
   \texttt{duration} 的数量级与常识不符（单次观看高达 17,952,000）。
-  将 \texttt{duration}/1000 与 $(\texttt{end\_time}-\texttt{origin\_time})$（秒）
+  将 \texttt{duration}/1000 与 \texttt{end\_time} 减 \texttt{origin\_time} 的差值（秒）
   逐行比对，\textbf{99.99\%} 的记录完全吻合（差值 $\le 5$ 秒），
   据此确定原始单位为毫秒。若不换算，全部观看时长标签将放大 1000 倍，
   直接导致用户分层与消费关联分析失效。
 
   \item \textbf{EPG 关联冗余导致的"假重复"。}
-  对 $(\text{用户},\text{频道},\text{起止时间})$ 分组后发现 33.5 万组对应多个节目标题，
+  对（用户，频道，起止时间）分组后发现 33.5 万组对应多个节目标题，
   初看像重复收视。但这些组内 \texttt{duration} \textbf{完全相同}，
-  且聚合到 $(\text{频道},\text{起止时间})$ 粒度后，跨用户的主节目映射
+  且聚合到（频道，起止时间）粒度后，跨用户的主节目映射
   \textbf{100\% 一致}，说明是同一次收视事件因 EPG 关联冗余被重复落库，
   而非真实的二次观看。
-  因此采取两步处理：先按 $(\text{频道},\text{起止时间})$ 归并到全库唯一主节目，
+  因此采取两步处理：先按（频道，起止时间）归并到全库唯一主节目，
   再按主键去重。若简单地按"标题不同即保留"，会引入约 7.7\% 的虚假重复交互，
   显著抬高共现矩阵、污染 ItemCF 相似度。
 \end{enumerate}
@@ -286,7 +286,7 @@ $\rightarrow$ 结果分析」四层框架：
 \]
 
 其中 $r(u,j)$ 为用户 $u$ 对物品 $j$ 的交互强度。
-交互强度取观看时长的对数压缩 $\log(1+\text{seconds})$ 并叠加观看次数修正，
+交互强度取观看时长的对数压缩 $\log(1+\mathrm{seconds})$ 并叠加观看次数修正，
 以缓解马太效应；已看物品得分置零。
 
 \paragraph{Tag-Based / TF-IDF（标签推荐）}
@@ -307,7 +307,7 @@ $\rightarrow$ 结果分析」四层框架：
 该路径不依赖行为共现，对行为稀疏的用户与新用户更友好。
 
 \paragraph{热度兜底}
-取时间切分点前 30 天窗口，按 $\log(1+\text{用户数})\times\log(1+\text{时长})$ 排序，
+取时间切分点前 30 天窗口，按 $\log(1+\text{用户数})\,\times\,\log(1+\text{时长})$ 排序，
 为低活与冷启动用户提供过渡性推荐。
 
 \subsection{参数与可复现性}
@@ -801,7 +801,7 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
 项目说明 & \texttt{文档/项目说明\_参数与复现指南.md} \\
 分析代码 & \texttt{code/}（\texttt{common.py} + 4 个阶段脚本 + 构建脚本） \\
 分析图表 & \texttt{输出/图表/}（17 张 PNG） \\
-数据结果 & \texttt{输出/表格/}（清洗、标签、画像、推荐、评估共 15 张表） \\
+数据结果 & \texttt{输出/表格/}（13 张结果表 + 3 份阶段日志） \\
 中间数据 & \texttt{输出/数据源/}（清洗后明细、业务表、画像 JSON） \\
 \bottomrule
 \end{tabular}
@@ -825,7 +825,7 @@ python3 code/run_all.py
 \begin{tabular}{@{}ll@{}}
 \toprule
 Python & 3.13 \\
-核心库 & pandas $\ge$ 2.2、NumPy $\ge$ 1.26、SciPy $\ge$ 1.11、matplotlib $\ge$ 3.8、seaborn $\ge$ 0.13 \\
+核心库 & pandas $\ge$ 3.0、NumPy $\ge$ 2.4、SciPy $\ge$ 1.17、matplotlib $\ge$ 3.10、seaborn $\ge$ 0.13 \\
 文档工具 & XeLaTeX（ctex）、pandoc、LibreOffice（headless 转 PDF）、python-pptx、python-docx \\
 \bottomrule
 \end{tabular}

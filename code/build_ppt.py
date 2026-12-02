@@ -727,7 +727,7 @@ def build() -> str:
         ("0.3749", "ItemCF Precision@10", C_PRIMARY),
         ("28.6×", "相对随机基线的提升", C_ORANGE),
         ("0.9556", "Top-10 命中率", C_AQUA),
-        ("565", "唯一推荐物品数", C_YELLOW),
+        ("564", "ItemCF 唯一推荐物品数", C_YELLOW),
     ]
     for i, (v, l, col) in enumerate(stats):
         stat(s, Inches(9.32), Inches(1.9) + Inches(1.16) * i, Inches(3.4),
@@ -924,11 +924,11 @@ def build() -> str:
     deliverables = [
         ("分析建模 Notebook", "分析建模/分析建模_用户电影偏好挖掘与推荐.ipynb（已完整执行验证）"),
         ("项目报告", "文档/项目报告_用户电影偏好挖掘与推荐.docx + .pdf（22 页）"),
-        ("项目汇报 PPT", "文档/项目汇报_用户电影偏好挖掘与推荐.pptx + .pdf（19 页）"),
+        ("项目汇报 PPT", "文档/项目汇报_用户电影偏好挖掘与推荐.pptx + .pdf（20 页）"),
         ("小组汇报稿", "文档/小组汇报稿_用户电影偏好挖掘与推荐.docx + .pdf（4 人分工与逐页讲稿）"),
         ("项目说明", "文档/项目说明_参数与复现指南.md"),
         ("分析代码", "code/（common.py + 4 个阶段脚本 + 文档构建脚本）"),
-        ("图表与数据", "输出/图表/（17 张）、输出/表格/（15 张）、输出/数据源/"),
+        ("图表与数据", "输出/图表/（17 张）、输出/表格/（13 张表 + 3 份日志）、输出/数据源/"),
     ]
     for i, (k, v) in enumerate(deliverables):
         y = Inches(1.72) + Inches(0.5) * i
