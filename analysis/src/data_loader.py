@@ -23,7 +23,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (  # noqa: E402
     DATA_DIR, TEST_DIR, TRAIN_DIR, MAINT_FACTOR, SEED, is_holiday, slot_index,
+    CNY_DATES, CNY_WINDOW, COVID_PERIODS,
 )
+from calendar_map import add_calendar_features as _add_calendar_features  # noqa: E402
 
 CACHE = Path(__file__).resolve().parents[1] / "cache"
 CACHE.mkdir(parents=True, exist_ok=True)
@@ -186,28 +188,8 @@ def build_dataset() -> pd.DataFrame:
 
 
 def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
-    """日历 / 时间 / 气象衍生特征。"""
-    ts = df["ts"]
-    df["slot"] = ts.map(slot_index)
-    df["hour"] = ts.dt.hour
-    df["minute"] = ts.dt.minute
-    df["dow"] = ts.dt.dayofweek
-    df["is_weekend"] = (df["dow"] >= 5).astype(int)
-    df["is_holiday"] = ts.map(lambda x: 1 if is_holiday(x) else 0)
-    df["day_type"] = np.where(df["is_holiday"] == 1, "holiday",
-                       np.where(df["is_weekend"] == 1, "weekend", "workday"))
-    df["month"] = ts.dt.month
-    df["dayofyear"] = ts.dt.dayofyear
-    df["weekofyear"] = ts.dt.isocalendar().week.astype(int)
-    df["is_peak_period"] = ((df["hour"] >= 8) & (df["hour"] < 22)).astype(int)
-    df["temp_feel"] = df["tavg"]
-    df["temp_range"] = df["tmax"] - df["tmin"]
-    df["is_rain"] = df["wx_day"].map(
-        lambda s: 1 if any(k in str(s) for k in ("雨", "雪", "雷")) else 0
-    )
-    df["heat_idx"] = np.maximum(df["tmax"] - 26.0, 0.0)
-    df["cold_idx"] = np.maximum(8.0 - df["tmin"], 0.0)
-    return df
+    """日历 / 时间 / 气象衍生特征（委托给 calendar_map 统一实现）。"""
+    return _add_calendar_features(df)
 
 
 def build_test_frames():
