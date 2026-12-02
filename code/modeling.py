@@ -323,7 +323,7 @@ def significance_tests(pred, signal_col="综合信号"):
     统计显著性检验：
       1. 预测值与实际值的 Spearman 秩相关 + p 值；
       2. 策略超额收益的 t 检验（对月超额收益序列做均值检验）；
-      3. 方向准确率的二项检验（检验是否显著优于 50%）。
+      3. 方向准确率的二项检验（以无条件上涨率为零假设）。
     """
     from scipy import stats
     rows = []
@@ -342,13 +342,16 @@ def significance_tests(pred, signal_col="综合信号"):
                  "统计量": float(t_stat), "p值": float(p2),
                  "显著性": "显著" if p2 < 0.05 else "不显著"})
 
-    # (3) 方向准确率二项检验
+    # (3) 方向准确率二项检验：以同期无条件上涨率为零假设
     n = len(pred)
-    acc = float(np.mean(pred["分类预测方向"] == pred["实际方向"]))
-    p3 = float(stats.binomtest(int(round(acc * n)), n, 0.5, alternative="greater").pvalue)
-    rows.append({"检验项": "方向准确率二项检验（H0: 准确率=50%）",
-                 "统计量": acc, "p值": p3,
-                 "显著性": "显著" if p3 < 0.05 else "不显著"})
+    base = float((pred["实际方向"] == 1).mean())
+    for label, col in [("分类", "分类预测方向"), ("回归", "回归预测方向")]:
+        hits = int((pred[col] == pred["实际方向"]).sum())
+        acc = hits / n
+        p_dir = float(stats.binomtest(hits, n, base).pvalue)
+        rows.append({"检验项": f"方向准确率二项检验（{label}，H0: 无条件上涨率）",
+                     "统计量": acc, "p值": p_dir,
+                     "显著性": "显著" if p_dir < 0.05 else "不显著"})
     return pd.DataFrame(rows)
 
 
@@ -789,7 +792,8 @@ def write_conclusion(pred, perf, imp, stage_perf, va_tbl, cls_tbl, model, sig,
         "",
         f"- 最终方案 {chosen}：年化 {strat_row['年化收益']*100:.2f}%，年化波动 {strat_row['年化波动']*100:.2f}%，"
         f"夏普 {strat_row['夏普比率']:.3f}，最大回撤 {strat_row['最大回撤']*100:.1f}%，月胜率 {strat_row['月胜率']*100:.1f}%，"
-        f"平均绝对仓位 {strat_row['平均仓位']*100:.1f}%，年换手率 {strat_row['年换手率']:.1f} 倍。",
+        f"平均净仓位 {strat_row['平均仓位']*100:.1f}%（做空月份占 {(pred[chosen_col] < 0).mean()*100:.1f}%，"
+        f"绝对仓位 {np.abs(pred[chosen_col]).mean()*100:.0f}%），年换手率 {strat_row['年换手率']:.1f} 倍。",
         f"- 买入持有：年化 {bh_row['年化收益']*100:.2f}%，年化波动 {bh_row['年化波动']*100:.2f}%，"
         f"夏普 {bh_row['夏普比率']:.3f}，最大回撤 {bh_row['最大回撤']*100:.1f}%。",
         f"- 规则基线 S4 估值择时：年化 {rule_pe['年化收益']*100:.2f}%，夏普 {rule_pe['夏普比率']:.3f}，"
