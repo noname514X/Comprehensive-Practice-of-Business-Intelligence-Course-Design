@@ -349,7 +349,7 @@ def build_report(T):
     h(doc, "摘要", 1)
     perf = T["14c_回测绩效指标_全样本外"]
     test = T["14_回测绩效指标"]
-    chosen = test.loc[test["是否最终选中方案"] != "", "策略"].iloc[0]
+    chosen = test.loc[test["是否最终选中方案"].notna(), "策略"].iloc[0]
     cs = perf.set_index("策略").loc[chosen]
     bh = perf.set_index("策略").loc["基准_买入持有"]
     para(doc, f"本项目基于美股百年每月行情数据集（1871-01 ~ 2026-08，1868 期月度观测），"
@@ -672,7 +672,7 @@ def build_manual(T):
 def build_readme(T):
     perf = T["14c_回测绩效指标_全样本外"]
     test = T["14_回测绩效指标"]
-    chosen = test.loc[test["是否最终选中方案"] != "", "策略"].iloc[0]
+    chosen = test.loc[test["是否最终选中方案"].notna(), "策略"].iloc[0]
     cs = perf.set_index("策略").loc[chosen]
     bh = perf.set_index("策略").loc["基准_买入持有"]
     sig = T["14b_统计显著性检验"]
@@ -732,11 +732,17 @@ def build_readme(T):
 ├── 项目汇报.pptx
 ├── 项目说明（使用说明）.docx
 ├── 需求文档.pdf / 项目报告.pdf / 项目说明（使用说明）.pdf / 项目汇报.pdf
+├── 小组汇报稿.md                             4 人分工、逐页讲稿、答辩要点与核心数字速查
 └── README.md
 ```
 
-## 四、快速复现
+## 四、汇报材料
 
+`小组汇报稿.md` 是 4 人小组的现场汇报稿，含：分工与时间分配表、逐页讲稿（对应 `项目汇报.pptx`
+的 12 页，每页给出要点、可直接照读的讲稿与交接话术）、评委可能提问的 9 个问题及应答要点、
+汇报注意事项，以及核心数字速查表。
+
+## 五、快速复现
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
@@ -750,7 +756,7 @@ python code/build_docs.py
 
 随机种子固定为 {RANDOM_SEED}，全部结果可复现。
 
-## 五、方法论要点
+## 六、方法论要点
 
 1. **无未来函数**：特征只用当期及历史值；每次预测只用 t 月及之前的数据训练；
    标准化器在每个训练窗口内单独 fit。
@@ -760,7 +766,7 @@ python code/build_docs.py
    用于确认机器学习是否真的带来增量。
 5. **统计检验**：秩相关、超额收益 t 检验、方向准确率二项检验，结论以显著性为准。
 
-## 六、免责声明
+## 七、免责声明
 
 本项目全部预测与回测结果仅供课程学习与研究使用，**不构成投资建议**。
 市场存在结构性变化与极端事件，历史规律未必延续，不可将预测直接当作交易指令。

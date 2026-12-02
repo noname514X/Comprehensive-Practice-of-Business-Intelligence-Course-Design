@@ -304,7 +304,7 @@ def slide_cover(prs, T):
 
     perf = T["14c_回测绩效指标_全样本外"]
     test = T["14_回测绩效指标"]
-    chosen = test.loc[test["是否最终选中方案"] != "", "策略"].iloc[0]
+    chosen = test.loc[test["是否最终选中方案"].notna(), "策略"].iloc[0]
     cs = perf.set_index("策略").loc[chosen]
     bh = perf.set_index("策略").loc["基准_买入持有"]
 
@@ -566,7 +566,7 @@ def slide_backtest(prs, T):
 
     perf = T["14c_回测绩效指标_全样本外"]
     chosen = T["14_回测绩效指标"]
-    chosen = chosen.loc[chosen["是否最终选中方案"] != "", "策略"].iloc[0]
+    chosen = chosen.loc[chosen["是否最终选中方案"].notna(), "策略"].iloc[0]
     cs = perf.set_index("策略").loc[chosen]
     bh = perf.set_index("策略").loc["基准_买入持有"]
 
