@@ -113,6 +113,20 @@ def shade(cell, hex_color):
     tcPr.append(shd)
 
 
+def _no_split(row):
+    """禁止该行在分页处被拆开。"""
+    trPr = row._tr.get_or_add_trPr()
+    el = OxmlElement("w:cantSplit")
+    trPr.append(el)
+
+
+def _repeat_header(row):
+    """该行为表头，跨页时自动在每页顶部重复。"""
+    trPr = row._tr.get_or_add_trPr()
+    el = OxmlElement("w:tblHeader")
+    trPr.append(el)
+
+
 def add_table(doc, df, max_rows=None, caption=None, fontsize=8.5,
               highlight_rows=()):
     """插入表格：首行深色表头，隔行浅底，支持高亮行。"""
@@ -122,6 +136,8 @@ def add_table(doc, df, max_rows=None, caption=None, fontsize=8.5,
     t = doc.add_table(rows=1, cols=len(d.columns))
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _no_split(t.rows[0])
+    _repeat_header(t.rows[0])
     hdr = t.rows[0].cells
     for i, col in enumerate(d.columns):
         hdr[i].text = ""
@@ -131,7 +147,9 @@ def add_table(doc, df, max_rows=None, caption=None, fontsize=8.5,
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         shade(hdr[i], "2A78D6")
     for ri, (_, row) in enumerate(d.iterrows()):
-        cells = t.add_row().cells
+        trow = t.add_row()
+        _no_split(trow)
+        cells = trow.cells
         for i, v in enumerate(row):
             cells[i].text = ""
             p = cells[i].paragraphs[0]
@@ -206,7 +224,7 @@ def build_requirements(T):
     para(doc, "", size=6)
     add_table(doc, pd.DataFrame([
         ["项目名称", "美股月度行情预测"],
-        ["小组成员", "23089056 孙琉屿、23089057 张伟杰、23089058 王显辰、23089059 熊佳毅"],
+        ["小组成员", "23089056 孙琉屿 / 23089057 张伟杰 / 23089058 王显辰 / 23089059 熊佳毅"],
         ["数据来源", "美股百年每月行情数据集（数据/美股百年每月行情数据集.csv）"],
         ["数据规模", "1868 期月度观测，1871-01 ~ 2026-08"],
         ["技术栈", "Python 3.13 / pandas / NumPy / scikit-learn / matplotlib / Jupyter"],
@@ -558,6 +576,7 @@ def build_manual(T):
         ["项目报告.docx", "背景、目标、过程、结果分析与总结"],
         ["项目汇报.pptx", "项目汇报与答辩材料"],
         ["README.md", "快速上手说明"],
+        ["同名 PDF（4 份）", "需求文档 / 项目报告 / 项目说明 / 项目汇报的 PDF 版，版式与源文件一致"],
     ], columns=["路径 / 文件", "说明"]), fontsize=9.5)
 
     h(doc, "二、运行环境", 1)
@@ -603,7 +622,7 @@ def build_manual(T):
         ["RETRAIN_EVERY", "12", "扩展窗口重训间隔（月），即每年重训一次"],
         ["MIN_TRAIN", "108", "最少训练历史（月），即 9 年"],
         ["交易成本", "0.001", "单边成本假设，按仓位变化额扣除"],
-        ["预测目标", "target_total_ret", "下月总收益率 = (Pₜ₊₁ + Dₜ₊₁/12) / Pₜ − 1"],
+        ["预测目标", "target_total_ret", "下月总收益率 = (P[t+1] + D[t+1]/12) / P[t] − 1"],
         ["方向标签", "target_dir", "下月总收益率 > 0 为上涨"],
         ["选型准则", "验证期夏普最高且优于基准", "模型按交叉验证选，策略按验证期选"],
     ], columns=["参数", "取值", "含义"]), fontsize=9.5)
@@ -670,7 +689,7 @@ def build_readme(T):
 
 基于美股百年每月行情数据集（1871-01 ~ 2026-08，1868 期月度观测），完成
 「探索分析 → 特征工程 → 模型训练 → 回测评估」全流程的月度行情分析与预测建模，
-建立可复现、可复现现、结论可查证的分析框架。
+建立可复现、结论可查证的分析框架。
 
 ## 二、核心结论速览
 
@@ -712,6 +731,7 @@ def build_readme(T):
 ├── 项目报告.docx
 ├── 项目汇报.pptx
 ├── 项目说明（使用说明）.docx
+├── 需求文档.pdf / 项目报告.pdf / 项目说明（使用说明）.pdf / 项目汇报.pdf
 └── README.md
 ```
 

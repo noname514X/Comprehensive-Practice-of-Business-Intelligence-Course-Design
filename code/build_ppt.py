@@ -734,9 +734,10 @@ def slide_deliverables(prs, T):
         ["code/（7 个脚本）", "common / eda / features / modeling / build_notebook 等"],
         ["输出/图（14 张）+ 输出/表（22 个）", "全部图表与结果表格，CSV 为 UTF-8-SIG 编码"],
         ["README.md + requirements.txt", "快速上手与依赖清单"],
+        ["同名 PDF（4 份）", "需求文档 / 项目报告 / 项目说明 / 项目汇报，版式与源文件一致，可直接阅读打印"],
     ], columns=["交付物", "说明"])
     mini_table(s, Inches(0.62), Inches(1.9), Inches(6.1), deliverables,
-               fontsize=9, col_w=[2.35, 3.75], row_h=0.45,
+               fontsize=9, col_w=[2.35, 3.75], row_h=0.42,
                aligns=[PP_ALIGN.LEFT, PP_ALIGN.LEFT])
 
     x2 = Inches(7.05)
