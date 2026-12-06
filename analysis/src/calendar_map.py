@@ -53,13 +53,16 @@ def infer_rest_days(daily: pd.DataFrame) -> pd.DataFrame:
 
     # ---- 参考基线：同(月份, 星期几)的中位数，排除官方节假日与疫情期
     ref = d[(d["is_holiday"] == 0) & (d.get("is_covid", 0) == 0)]
-    if BASELINE_MONTH:
-        b = ref.groupby(["month", "dow"])["d_mean"].median()
-        base = [b.get((m, dw), np.nan) for m, dw in zip(d["month"], d["dow"])]
-    else:
-        b = ref.groupby("dow")["d_mean"].median()
-        base = [b.get(dw, np.nan) for dw in d["dow"]]
-    d["ref_base"] = base
+
+    def _baseline(frame: pd.DataFrame) -> list:
+        if BASELINE_MONTH:
+            b = frame.groupby(["month", "dow"])["d_mean"].median()
+            return [b.get((m, dw), np.nan) for m, dw in zip(d["month"], d["dow"])]
+        b = frame.groupby("dow")["d_mean"].median()
+        return [b.get(dw, np.nan) for dw in d["dow"]]
+
+    base_norm = _baseline(ref)
+    d["ref_base"] = base_norm
     with np.errstate(divide="ignore", invalid="ignore"):
         d["rest_ratio"] = np.where(d["ref_base"] > 0, d["d_mean"] / d["ref_base"], np.nan)
 
@@ -68,15 +71,9 @@ def infer_rest_days(daily: pd.DataFrame) -> pd.DataFrame:
     for _ in range(2):
         low0 = (d["rest_ratio"] < REST_THRESHOLD).fillna(False)
         ok = ref[(~low0.loc[ref.index])]
-        if BASELINE_MONTH:
-            b2 = ok.groupby(["month", "dow"])["d_mean"].median()
-            base2 = [b2.get((m, dw), np.nan) for m, dw in zip(d["month"], d["dow"])]
-        else:
-            b2 = ok.groupby("dow")["d_mean"].median()
-            base2 = [b2.get(dw, np.nan) for dw in d["dow"]]
-        # 基线缺失时回退到第一轮
-        base2 = [x if np.isfinite(x) else y for x, y in zip(base2, d["ref_base"])]
-        d["ref_base"] = base2
+        base_norm2 = _baseline(ok)
+        base_norm2 = [x if np.isfinite(x) else y for x, y in zip(base_norm2, base_norm)]
+        d["ref_base"] = base_norm2
         with np.errstate(divide="ignore", invalid="ignore"):
             d["rest_ratio"] = np.where(d["ref_base"] > 0, d["d_mean"] / d["ref_base"], np.nan)
 

@@ -103,16 +103,33 @@ class LoadForecaster:
 
     # -------------------------------------------------- 训练
     def fit(self, df15: pd.DataFrame, daily: pd.DataFrame):
+        """训练日水平模型与残差模型。
+
+        日水平模型采用「相对同星期几基线的偏离比」形式：
+            target = d_mean / dow_base
+        相比直接回归绝对水平，比值形式天然吸收了季节与星期效应，
+        对节假日、疫情等大幅下移的时段更稳健。
+        """
         d = daily.copy().sort_values("date").reset_index(drop=True)
-        lab = df15.groupby("date")["y_base"].mean().rename("target")
+        lab = df15.groupby("date")["y_base"].mean().rename("target_level")
         d = d.merge(lab, left_on="date", right_index=True, how="inner")
         d = d.sort_values("date").reset_index(drop=True)
+
+        # 目标：相对同星期几基线的偏离比
+        with np.errstate(divide="ignore", invalid="ignore"):
+            d["target"] = np.where(d["dow_base"] > 0, d["target_level"] / d["dow_base"], np.nan)
+        ok_t = d["target"].notna() & (d["dow_base"] > 0)
+        # 基线缺失时用同星期几整体中位数兜底
+        if (~ok_t).any():
+            fallback = d["target_level"].median() / max(d["dow_base"].median(), 1.0)
+            d.loc[~ok_t, "target"] = fallback
 
         self.level_feats = [c for c in F.DAY_FEATS if c in d.columns]
         self.level_model = _fit_lgb(d[self.level_feats], d["target"], LGB_PARAMS, num_round=800)
         self.fit_daily_ratios(d)
 
-        d["level_pred"] = self.level_model.predict(d[self.level_feats])
+        # 训练期的基线（用于残差模型的 base_pred）
+        d["level_pred"] = d["dow_base"] * self.level_model.predict(d[self.level_feats])
         m = df15.merge(d[["date", "level_pred"]], on="date", how="inner")
         m["shape"] = F.apply_shape(m, self.prof)
         m["base_pred"] = m["level_pred"] * m["shape"]
@@ -189,7 +206,11 @@ class LoadForecaster:
             row["dow_base"] = float(np.median(same[-8:])) if same else np.nan
             row["dow_base_adj"] = row["dow_base"]
             X = pd.DataFrame([{c: row.get(c, np.nan) for c in self.level_feats}])
-            lp = float(self.level_model.predict(X)[0])
+            ratio_pred = float(self.level_model.predict(X)[0])
+            row["level_ratio_pred"] = ratio_pred
+            lp = row["dow_base"] * ratio_pred
+            if not np.isfinite(lp) or lp <= 0:
+                lp = level_series[-1]
             row["level_pred"] = lp
             level_series.append(lp)
             # 用历史稳健比例构造后续日期所需的极值滞后（消除 train-serving skew）

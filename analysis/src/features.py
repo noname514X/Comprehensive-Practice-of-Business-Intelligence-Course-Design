@@ -135,6 +135,9 @@ def build_daily(df: pd.DataFrame) -> pd.DataFrame:
     d["dow"] = d.index.dayofweek
     d["is_holiday"] = df.groupby("date")["is_holiday"].first()
     d["is_covid"] = df.groupby("date")["is_covid"].first()
+    d["cny_offset"] = df.groupby("date")["cny_offset"].first()
+    d["is_cny_window"] = df.groupby("date")["is_cny_window"].first()
+    d["is_cny_peak"] = df.groupby("date")["is_cny_peak"].first()
     d["day_type"] = df.groupby("date")["day_type"].first()
     d["month"] = d.index.month
     d["heat_idx"] = np.maximum(d["tmax"] - 26.0, 0.0)
