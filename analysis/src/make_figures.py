@@ -188,49 +188,57 @@ def fig_error_analysis():
 
 
 # ================================================================== 图 3
-def fig_forecast_10d():
-    fc = pd.read_csv(RES / "forecast_10d.csv", parse_dates=["ts", "date"])
-    ext = pd.read_csv(RES / "daily_extremes.csv", parse_dates=["date"])
-
-    fig = plt.figure(figsize=(14, 8.5))
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.7, 1], hspace=0.45, wspace=0.22)
-
-    # (a) 10 天 15 分钟曲线（逐日叠加）
-    ax = fig.add_subplot(gs[0, :])
+def _fc_curve_axes(ax, fc):
+    """(a) 10 天 15 分钟曲线（逐日叠加）。"""
+    import matplotlib.dates as mdates
     colors = plt.cm.viridis(np.linspace(0.05, 0.9, fc["date"].nunique()))
     for i, (d, g) in enumerate(fc.groupby("date")):
         ax.plot(g["ts"], g["y_pred"] / 1000, lw=1.3, color=colors[i],
                 label=d.strftime("%m-%d %a"))
-    ax.set_ylabel("预测负荷 (MW)")
-    ax.set_xlabel("时间")
+    ax.set_ylabel("预测负荷 (MW)", fontsize=8.5)
     ax.set_title("未来 10 天 15 分钟粒度负荷预测（叠加逐日曲线；竖直缺口为检修停机时段）",
-                 fontsize=12, fontweight="bold", loc="left")
-    ax.legend(frameon=False, ncol=5, fontsize=8, loc="upper center",
-              bbox_to_anchor=(0.5, -0.12))
+                 fontsize=9.5, fontweight="bold", loc="left")
+    ax.legend(frameon=False, ncol=5, fontsize=7, loc="upper center",
+              bbox_to_anchor=(0.5, -0.16))
     _style(ax)
+    ax.tick_params(labelsize=7)
+    ax.xaxis.set_major_locator(mdates.DayLocator(interval=2))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
+    ax.tick_params(axis="x", rotation=20)
+    # 检修标注
+    m = fc[fc["is_maint"] == 1]
+    if len(m):
+        ax.axvspan(m["ts"].min(), m["ts"].max(), color="#c92a2a", alpha=0.06)
 
-    # (b) 日极值区间
-    ax2 = fig.add_subplot(gs[1, 0])
-    ax2.fill_between(ext["date"], ext["series_min"] / 1000, ext["series_max"] / 1000,
-                     color=C_BASE, alpha=0.45, label="日内预测区间")
-    ax2.plot(ext["date"], ext["series_max"] / 1000, color=C_PRED, marker="o",
-             ms=5, lw=1.6, label="日最大负荷")
-    ax2.plot(ext["date"], ext["series_min"] / 1000, color=C_TRUTH, marker="s",
-             ms=5, lw=1.6, label="日最小负荷")
-    ax2.plot(ext["date"], ext["model_max"] / 1000, color=C_PRED, ls="--", lw=1.2,
-             marker="^", ms=5, label="极值模型 日最大")
-    ax2.plot(ext["date"], ext["model_min"] / 1000, color=C_TRUTH, ls="--", lw=1.2,
-             marker="v", ms=5, label="极值模型 日最小")
-    ax2.set_ylabel("负荷 (MW)")
-    ax2.set_title("每日最大 / 最小负荷（序列法 vs 独立极值模型）",
-                  fontsize=11, fontweight="bold", loc="left")
-    ax2.legend(frameon=False, ncol=2, fontsize=8)
-    _style(ax2)
-    ax2.tick_params(axis="x", rotation=20)
 
-    # (c) 日极值出现时刻
+def _fc_extremes_axes(ax, ext):
+    """(b) 日极值区间。"""
     import matplotlib.dates as mdates
-    ax3 = fig.add_subplot(gs[1, 1])
+    ax.fill_between(ext["date"], ext["series_min"] / 1000, ext["series_max"] / 1000,
+                     color=C_BASE, alpha=0.45, label="日内预测区间")
+    ax.plot(ext["date"], ext["series_max"] / 1000, color=C_PRED, marker="o",
+            ms=4, lw=1.4, label="日最大负荷")
+    ax.plot(ext["date"], ext["series_min"] / 1000, color=C_TRUTH, marker="s",
+            ms=4, lw=1.4, label="日最小负荷")
+    ax.plot(ext["date"], ext["model_max"] / 1000, color=C_PRED, ls="--", lw=1.1,
+            marker="^", ms=4, label="极值模型 日最大")
+    ax.plot(ext["date"], ext["model_min"] / 1000, color=C_TRUTH, ls="--", lw=1.1,
+            marker="v", ms=4, label="极值模型 日最小")
+    ax.set_ylabel("负荷 (MW)", fontsize=8.5)
+    ax.set_title("每日最大 / 最小负荷（序列法 vs 独立极值模型）",
+                 fontsize=9.5, fontweight="bold", loc="left")
+    ax.legend(frameon=False, ncol=2, fontsize=6.8, loc="upper center",
+              bbox_to_anchor=(0.5, -0.30))
+    _style(ax)
+    ax.tick_params(labelsize=7)
+    ax.xaxis.set_major_locator(mdates.DayLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
+    ax.tick_params(axis="x", rotation=35)
+
+
+def _fc_time_axes(ax, ext):
+    """(c) 日极值出现时刻。"""
+    import matplotlib.dates as mdates
     ext = ext.copy()
     ext["_d"] = mdates.date2num(ext["date"].to_numpy())
     for _, row in ext.iterrows():
@@ -238,29 +246,38 @@ def fig_forecast_10d():
         tmin = pd.Timestamp(row["series_min_time"])
         ymax = tmax.hour * 60 + tmax.minute
         ymin = tmin.hour * 60 + tmin.minute
-        ax3.plot([row["_d"], row["_d"]], [ymin, ymax], color="#9aa4b2", lw=1.4,
-                 alpha=0.7, zorder=1)
-        ax3.scatter(row["_d"], ymax, color=C_PRED, s=55, zorder=3,
-                    marker="o", label="日最大负荷出现时刻" if _ == 0 else None)
-        ax3.scatter(row["_d"], ymin, color=C_TRUTH, s=55, zorder=3,
-                    marker="s", label="日最小负荷出现时刻" if _ == 0 else None)
-    ax3.set_xlim(ext["_d"].min() - 0.4, ext["_d"].max() + 0.4)
-    ax3.set_ylim(-20, 1440)
-    ax3.set_yticks(list(range(0, 1441, 120)))
-    ax3.set_yticklabels(["%02d:00" % h for h in range(0, 25, 2)], fontsize=8)
-    ax3.xaxis.set_major_locator(mdates.DayLocator())
-    ax3.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
-    ax3.set_ylabel("出现时刻")
-    ax3.set_title("日最大 / 最小负荷出现时刻（序列法）", fontsize=11,
-                  fontweight="bold", loc="left")
-    ax3.legend(frameon=False, fontsize=8, loc="center left")
-    ax3.tick_params(axis="x", rotation=20)
-    _style(ax3)
+        ax.plot([row["_d"], row["_d"]], [ymin, ymax], color="#9aa4b2", lw=1.3,
+                alpha=0.7, zorder=1)
+        ax.scatter(row["_d"], ymax, color=C_PRED, s=42, zorder=3,
+                   marker="o", label="日最大负荷出现时刻" if _ == 0 else None)
+        ax.scatter(row["_d"], ymin, color=C_TRUTH, s=42, zorder=3,
+                   marker="s", label="日最小负荷出现时刻" if _ == 0 else None)
+    ax.set_xlim(ext["_d"].min() - 0.4, ext["_d"].max() + 0.4)
+    ax.set_ylim(-20, 1440)
+    ax.set_yticks(list(range(0, 1441, 240)))
+    ax.set_yticklabels(["%02d:00" % h for h in range(0, 25, 4)], fontsize=7)
+    ax.xaxis.set_major_locator(mdates.DayLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
+    ax.set_ylabel("出现时刻", fontsize=8.5)
+    ax.set_title("日最大 / 最小负荷出现时刻（序列法）", fontsize=9.5,
+                 fontweight="bold", loc="left")
+    ax.legend(frameon=False, fontsize=6.8, loc="upper center",
+              bbox_to_anchor=(0.5, -0.30))
+    ax.tick_params(axis="x", rotation=25, labelsize=7)
+    _style(ax)
 
-    # 检修标注
-    m = fc[fc["is_maint"] == 1]
-    if len(m):
-        ax.axvspan(m["ts"].min(), m["ts"].max(), color="#c92a2a", alpha=0.06)
+
+def fig_forecast_10d():
+    """合成版（2×2），用于报告 PDF。"""
+    fc = pd.read_csv(RES / "forecast_10d.csv", parse_dates=["ts", "date"])
+    ext = pd.read_csv(RES / "daily_extremes.csv", parse_dates=["date"])
+
+    fig = plt.figure(figsize=(14, 8.5))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.7, 1], hspace=0.45, wspace=0.22)
+
+    _fc_curve_axes(fig.add_subplot(gs[0, :]), fc)
+    _fc_extremes_axes(fig.add_subplot(gs[1, 0]), ext)
+    _fc_time_axes(fig.add_subplot(gs[1, 1]), ext)
 
     fig.suptitle("未来 10 天负荷预测结果（2021-09-01 ~ 2021-09-10）",
                  fontsize=14, fontweight="bold", x=0.008, ha="left", y=1.0)
@@ -269,8 +286,37 @@ def fig_forecast_10d():
     print("-> fig_forecast_10d.png")
 
 
+def fig_forecast_panels():
+    """拆成 3 张独立小图，用于 PPT 第 9 页左半区排版。
+
+    尺寸直接按幻灯片上的实际占位生成（英寸），保证字号在投影下可读，
+    且三张图互不遮挡。
+    """
+    fc = pd.read_csv(RES / "forecast_10d.csv", parse_dates=["ts", "date"])
+    ext = pd.read_csv(RES / "daily_extremes.csv", parse_dates=["date"])
+
+    # (a) 上方大图：占满左半区宽度
+    fig = plt.figure(figsize=(6.30, 2.55), dpi=220)
+    _fc_curve_axes(fig.add_subplot(111), fc)
+    fig.subplots_adjust(left=0.085, right=0.995, top=0.90, bottom=0.34)
+    fig.savefig(FIG / "fig_fc_curve.png")
+    plt.close(fig)
+    print("-> fig_fc_curve.png")
+
+    # (b)(c) 下方两张：各占左半区的一半
+    for fn, draw in [("fig_fc_extremes.png", _fc_extremes_axes),
+                     ("fig_fc_time.png", _fc_time_axes)]:
+        fig = plt.figure(figsize=(3.06, 2.15), dpi=220)
+        draw(fig.add_subplot(111), ext)
+        fig.subplots_adjust(left=0.135, right=0.985, top=0.88, bottom=0.34)
+        fig.savefig(FIG / fn)
+        plt.close(fig)
+        print("->", fn)
+
+
 if __name__ == "__main__":
     fig_backtest_overview()
     fig_error_analysis()
     fig_forecast_10d()
+    fig_forecast_panels()
     print("完成。")
