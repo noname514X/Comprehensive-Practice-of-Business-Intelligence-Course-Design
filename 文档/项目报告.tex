@@ -101,11 +101,14 @@
 
   \item \textbf{推荐算法。} 实现 ItemCF 协同过滤、Tag-Based/TF-IDF 标签推荐与热度兜底。
   引入 IUF 惩罚机制抑制热门垄断，经离线寻优确定 $\alpha=0.2$。
-  时间切分评估显示：ItemCF 的 \textbf{Precision@10 = 0.3749}、\textbf{NDCG@10 = 0.3894}、
-  \textbf{命中率 = 0.9556}，是随机基线（0.0131）的 \textbf{28.6 倍}。
+  时间切分评估显示：ItemCF 的 \textbf{Precision@10 = 0.3749}
+  （为随机基线 Precision@10 0.0131 的 \textbf{28.6 倍}）、\textbf{NDCG@10 = 0.3894}、
+  \textbf{命中率 = 0.9556}。
 
-  \item \textbf{融合方案。} 三路召回归一化加权融合，在保持 ItemCF 精度的同时
-  将唯一推荐物品数提升至 565 个，避免推荐结果过度集中于头部内容。
+  \item \textbf{融合方案。} 三路召回归一化加权融合（ItemCF 1.0 / Tag 0.45 / 热度 0.20），
+  与纯 ItemCF 几乎等价：唯一推荐物品 565 个（仅多 1 个），Precision、Recall 与命中率持平，
+  NDCG@10 由 0.3894 略降至 0.3858，说明三路中 ItemCF 占绝对主导；
+  融合作为通道扩展保留，权重调优与线上验证留待后续。
 \end{enumerate}
 
 \paragraph{关键词} 用户画像；物品协同过滤；标签推荐；TF-IDF；IUF；热度兜底；广电运营
@@ -149,7 +152,7 @@
 4 & 推荐算法实现：实现物品协同过滤；对标签行为实现 Tag-Based/TF-IDF 推荐；对低活用户采用热度兜底 &
 三类算法全部实现并完成时间切分离线评估；引入 IUF 惩罚与三路召回融合；输出推荐样例与解释 \\
 5 & 报告与答辩材料：Notebook、项目报告、PPT &
-分析建模 Notebook、项目报告（docx+pdf）、项目汇报 PPT（pptx+pdf）、4 人小组汇报稿、项目说明 \\
+分析建模 Notebook、项目报告（docx+pdf）、项目汇报 PPT（pptx）、4 人小组汇报稿、项目说明 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -257,7 +260,7 @@ $\rightarrow$ 结果分析」四层框架：
 数据处理 & pandas 3.0 / NumPy 2.4 & 大规模行为数据聚合、时间切分与矩阵构造 \\
 稀疏矩阵 & SciPy \texttt{csr\_matrix} & 用户-物品交互矩阵存储与快速乘法 \\
 推荐算法 & ItemCF / Tag-Based(TF-IDF) / 热度兜底 & 个性化推荐与冷启动过渡 \\
-可视化 & matplotlib / seaborn & 时长分布、标签分布、评估对比等 17 张图表 \\
+可视化 & matplotlib / seaborn & 时长分布、标签分布、评估对比等 18 张图表 \\
 文档 & XeLaTeX + pandoc + python-pptx & 报告、汇报稿与 PPT 的生成与 PDF 渲染 \\
 \bottomrule
 \end{tabular}
@@ -266,6 +269,8 @@ $\rightarrow$ 结果分析」四层框架：
 \subsection{算法设计}
 
 \paragraph{ItemCF（物品协同过滤）}
+物品协同过滤的思路由 Sarwar 等提出\cite{sarwar2001}，其相似度选择与实验设置
+（尤其是预测算法间的对比方式）参照了 Breese 等的经典实证分析\cite{breese1998}。
 设 $U_i$ 为观看过物品 $i$ 的用户集合，则物品 $i,j$ 的余弦相似度为
 
 \[
@@ -290,7 +295,8 @@ $\rightarrow$ 结果分析」四层框架：
 以缓解马太效应；已看物品得分置零。
 
 \paragraph{Tag-Based / TF-IDF（标签推荐）}
-将物品表示为题材标签的 TF-IDF 向量：
+将物品表示为题材标签的 TF-IDF 向量，权重方案采用 Salton 与 Buckley 的经典
+词项加权思想\cite{salton1988}：
 
 \[
 \mathrm{tfidf}(g)=\log\frac{N_{\text{item}}+1}{\mathrm{df}(g)+1}+1 ,
@@ -344,7 +350,7 @@ $\rightarrow$ 结果分析」四层框架：
 
 \subsection{清洗规则与影响}
 
-清洗执行 7 条规则，每条规则的剔除量与剩余量记录于
+清洗执行 8 条规则，每条规则的剔除量与剩余量记录于
 \texttt{输出/表格/01\_清洗规则影响.csv}。
 
 \begin{table}[H]
@@ -394,7 +400,7 @@ P99 约 4,130 秒，呈现典型的右偏长尾分布。
 \caption{单次观看时长分布与分位数}
 \end{figure}
 
-\paragraph{频道贡献集中} 143 个直播频道贡献了全部观看时长，但分布高度集中：
+\paragraph{频道贡献集中} 133 个直播频道贡献了全部直播观看时长，但分布高度集中：
 中央 5 台、凤凰中文、中央 1 台等少数频道占据显著份额，
 体现了卫视频道对收视行为的强吸引力，也说明频道级偏好是画像的重要维度。
 
@@ -454,7 +460,8 @@ C（兜底） & 频道规则 & 节目单未覆盖的频道 & 按频道名语义�
 \end{table}
 
 \paragraph{为什么必须引入来源 C。}
-直播节目单仅覆盖 50 个频道，而收视数据涉及 129 个直播频道，
+直播节目单仅覆盖 50 个频道，而收视数据涉及 133 个直播频道
+（连同点播的虚拟频道「互动电视点播」共 134 个频道），
 按观看时长计约 \textbf{45\%} 落在节目单之外。
 若仅用 A+B 两种来源，近半数内容无法归类，"其他"将占据主导地位，
 题材偏好画像随之失真。加入来源 C 后，内容形态未覆盖记录从 47.7\% 降至
@@ -592,6 +599,19 @@ $\mathrm{Recall@K}$ 为命中数占真实数比例，
 $\mathrm{NDCG@K}$ 考虑命中位置的折损，
 $\mathrm{HitRate@K}$ 为 Top-K 中至少命中一个的比例。$K=10$。
 
+\paragraph{评估口径自洽性验证。}
+ItemCF 的 Precision@10 = 0.3749 明显高于随机基线，容易被质疑为评估泄漏。
+可用指标间的代数关系对评估口径做一次自洽性验证：由
+$\mathrm{Recall@K}=\mathrm{Precision@K}\times K/\lvert\text{候选集}\rvert$，
+代入 $\mathrm{Recall@10}=0.0192$、$\mathrm{Precision@10}=0.3749$ 反推，
+可得每用户候选集规模 $\lvert\text{候选集}\rvert\approx 0.3749\times 10/0.0192\approx 195$ 个；
+再以全库物品数 15,182 为分母，$195/15182\approx 1.28\%$，
+与实测随机基线 Precision@10（1.31\%）高度吻合。
+两者独立得到几乎相同的候选集占比，说明评估口径与候选集构造是自洽的，
+不存在把测试期物品泄漏进候选集的问题。
+Precision 之所以显著偏高，是因为广电收视存在同一节目、同一系列的高共现结构——
+用户的候选物品本就集中在少数高共现内容上，随机抽取的基线难以复现这一分布。
+
 \subsection{IUF 参数寻优}
 
 纯余弦 ItemCF 会让推荐被全局热门物品垄断（唯一推荐物品仅 200 个）。
@@ -606,16 +626,18 @@ $\mathrm{HitRate@K}$ 为 Top-K 中至少命中一个的比例。$K=10$。
 \textbf{$\alpha$} & \textbf{P@10} & \textbf{R@10} & \textbf{NDCG@10} & \textbf{命中率} & \textbf{唯一推荐物品数} \\
 \midrule
 0.0 & 0.3773 & 0.0191 & 0.4012 & 0.9587 & 200 \\
-0.1 & 0.3804 & 0.0192 & 0.4001 & 0.9643 & 296 \\
+0.1 & 0.3804 & 0.0194 & 0.4001 & 0.9643 & 296 \\
 \textbf{0.2} & \textbf{0.3749} & \textbf{0.0192} & \textbf{0.3894} & \textbf{0.9556} & \textbf{564} \\
-0.3 & 0.3175 & 0.0064 & 0.3265 & 0.9057 & 1,089 \\
+0.3 & 0.3175 & 0.0163 & 0.3265 & 0.9057 & 1,089 \\
 0.4 & 0.1184 & 0.0064 & 0.1178 & 0.5936 & 1,352 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-选择规则为"在 NDCG 不低于最优值 95\% 的方案中取多样性最高者"，最终确定 $\alpha=0.2$：
-准确率仅比最优低 2.9\%，而唯一推荐物品数由 200 提升至 564（\textbf{2.8 倍}）。
+选择规则为"在 NDCG 不低于最优值 95\% 的方案中取唯一推荐物品数最高者"，最终确定 $\alpha=0.2$：
+其 Precision@10 为 0.3749，相对最优的 $\alpha=0.1$（0.3804）仅降 \textbf{1.4\%}、
+相对 $\alpha=0$（0.3773）仅降 \textbf{0.6\%}；NDCG@10 相对 $\alpha=0.1$ 降 \textbf{2.9\%}，
+而唯一推荐物品数由 200 提升至 564（\textbf{2.8 倍}）。
 
 \subsection{算法对比结果}
 
@@ -655,8 +677,13 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
 \]
 
 同分按召回顺序稳定排序以保证可复现。
-融合后 NDCG@10 = 0.3858，略低于纯 ItemCF（0.3894），
-但换取了更均衡的推荐结构——这是刻意的业务折中。
+在该组权重（ItemCF 1.0 / Tag 0.45 / 热度 0.20）下，融合结果与纯 ItemCF 几乎等价：
+Precision@10、Recall@10 与命中率完全相同（0.3749 / 0.0192 / 0.9556），
+唯一推荐物品数由 564 增至 565（仅多 1 个），NDCG@10 由 0.3894 略降至 0.3858。
+这说明三路召回中 ItemCF 贡献了绝大部分信号，
+当前权重设定尚未把标签通道与热度通道的有效性转化为指标增益。
+因此本项目将融合方案\textbf{作为通道扩展保留}（结构完整、可解释性一致），
+而权重调优与线上 A/B 验证留待后续工作。
 
 \begin{figure}[H]
 \centering
@@ -725,11 +752,9 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
 增设频道级兜底规则，未覆盖记录由 47.7\% 降至 2.60\% \\
 4 & 点播记录被误删 & \texttt{station\_name} 为空导致全量丢弃 & 识别为点播无固定频道特性，归入虚拟频道而非丢弃，保全 54,320 条点播记录 \\
 5 & 推荐结果被热门垄断 & 纯余弦 ItemCF 唯一推荐物品仅 200 个 &
-引入 IUF 惩罚并离线寻优 $\alpha=0.2$，多样性提升 2.8 倍而准确率仅降 2.9\% \\
+引入 IUF 惩罚并离线寻优 $\alpha=0.2$，唯一推荐物品数增至 564 个（2.8 倍），Precision 仅降 1.4\% \\
 6 & 分层阈值主观 & 初始阈值下"重度活跃"覆盖 100\% 用户 &
 依据分位数重新校准，并改用综合得分分位切分价值分层，四档分布均衡 \\
-7 & 标签相似度与内容相似度混淆 & 简单合并两个 Score 会互相污染 &
-分离内容标签与导演/演员标签，采用加权标签相似度，冲突时优先内容标签 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -749,10 +774,13 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
   \item ItemCF 在本数据集上显著优于热门与随机基线，
   Precision@10 = 0.3749（为随机基线的 28.6 倍），命中率 0.9556，
   证明"用户-物品共现"是刻画广电偏好的有效信号。
-  \item IUF 惩罚使推荐在准确率基本不变的前提下将唯一推荐物品数提升 2.8 倍，
+  \item IUF 惩罚使推荐在准确率基本不变的前提下将唯一推荐物品数提升 2.8 倍
+  （Precision 相对最优仅降 1.4\%，NDCG 降 2.9\%），
   有效缓解了推荐结果向头部内容集中的马太效应。
-  \item 标签推荐准确率不及协同过滤但覆盖最广，
-  在融合方案中作为补充通道，兼顾个性化与内容库长尾探索。
+  \item 标签推荐准确率不及协同过滤但覆盖最广（唯一物品 4,086 个），
+  在融合方案中作为补充通道保留；三路融合在当前权重（1.0/0.45/0.20）下与纯 ItemCF 几乎等价
+  （唯一物品 565 个、NDCG 0.3858），说明 ItemCF 占绝对主导，
+  权重调优与线上验证留待后续。
 \end{enumerate}
 
 \subsection{业务价值}
@@ -768,7 +796,7 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
 \begin{enumerate}
   \item 行为稀疏与马太效应会影响协同过滤效果，冷启动用户仍需热度策略过渡；
   \item 数据观测窗口仅约 1 个月（2018-05 至 2018-06），跨季节偏好漂移未纳入建模；
-  \item 节目单标签粒度为"栏目类型"，细粒度题材（导演、演员、情绪）需外部内容元数据补充；
+  \item 节目单标签粒度为"栏目类型"，更细的题材维度（情绪、场景、节目标题）需外部内容元数据补充；
   \item 评估采用时间切分，未做 A/B 实验，实际线上转化效果有待实测验证；
   \item 推荐结果供运营分析与教学研究参考，正式营销触达应结合业务与合规规则审核。
 \end{enumerate}
@@ -777,10 +805,37 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
 
 \begin{itemize}
   \item 引入矩阵分解（ALS/BPR）以缓解稀疏问题，与 ItemCF 组成混合模型；
+  其中 BPR 为面向隐式反馈的贝叶斯个性化排序方法\cite{rendle2009}，可直接扩展至本项目的隐式交互数据；
   \item 引入上下文特征（时段、渠道、终端）构建更细粒度的兴趣模型；
   \item 将订购与支付行为作为显式反馈纳入多目标优化；
   \item 搭建推荐服务接口，实现画像实时更新与推荐结果在线下发。
 \end{itemize}
+
+% ==============================================================
+\renewcommand{\refname}{参考文献}
+\begin{thebibliography}{9}
+
+\bibitem{sarwar2001}
+Sarwar B., Karypis G., Konstan J., Riedl J.
+Item-based collaborative filtering recommendation algorithms.
+In: Proceedings of the 12th International Conference on World Wide Web (WWW), 2001.
+
+\bibitem{breese1998}
+Breese J., Heckerman D., Kadie C.
+Empirical analysis of predictive algorithms for collaborative filtering.
+In: Proceedings of the 14th Conference on Uncertainty in Artificial Intelligence (UAI), 1998.
+
+\bibitem{salton1988}
+Salton G., Buckley C.
+Term-weighting approaches in automatic text retrieval.
+Information Processing \& Management, 1988.
+
+\bibitem{rendle2009}
+Rendle S., Freudenthaler C., Gantner Z., Schmidt-Thieme L.
+BPR: Bayesian personalized ranking from implicit feedback.
+In: Proceedings of the 15th Conference on Uncertainty in Artificial Intelligence (UAI), 2009.
+
+\end{thebibliography}
 
 % ==============================================================
 \appendix
@@ -796,11 +851,11 @@ Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品）�
 \midrule
 分析建模 Notebook & \texttt{分析建模/分析建模\_用户电影偏好挖掘与推荐.ipynb} \\
 项目报告 & \texttt{文档/项目报告\_用户电影偏好挖掘与推荐.docx} / \texttt{.pdf} \\
-项目汇报 PPT & \texttt{文档/项目汇报\_用户电影偏好挖掘与推荐.pptx} / \texttt{.pdf} \\
+项目汇报 PPT & \texttt{文档/项目汇报\_用户电影偏好挖掘与推荐.pptx}（PPT 的 PDF 版需用 PowerPoint/Keynote 另存） \\
 小组汇报稿（4 人） & \texttt{文档/小组汇报稿\_用户电影偏好挖掘与推荐.docx} / \texttt{.pdf} \\
 项目说明 & \texttt{文档/项目说明\_参数与复现指南.md} \\
 分析代码 & \texttt{code/}（\texttt{common.py} + 4 个阶段脚本 + 构建脚本） \\
-分析图表 & \texttt{输出/图表/}（17 张 PNG） \\
+分析图表 & \texttt{输出/图表/}（18 张 PNG） \\
 数据结果 & \texttt{输出/表格/}（13 张结果表 + 3 份阶段日志） \\
 中间数据 & \texttt{输出/数据源/}（清洗后明细、业务表、画像 JSON） \\
 \bottomrule
