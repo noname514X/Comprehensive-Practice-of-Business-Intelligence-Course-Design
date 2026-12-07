@@ -320,7 +320,6 @@ axes[1].set_title("账单金额箱线图（右偏 + 离群）"); axes[1].set_xla
 axes[2].hist(np.log10(cl["账单金额"]), bins=50, color=PALETTE[2], edgecolor="white")
 axes[2].set_title("log10(账单金额) 分布"); axes[2].set_xlabel("log10 账单金额")
 for a in axes: a.grid(alpha=.3)
-plt.suptitle("图1  索赔金额分布特征", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "01_索赔金额分布.png"); plt.show(); plt.close()
 
 # ---------- 图 2：投保人画像 ----------
@@ -333,7 +332,8 @@ axes[1, 0].set_title("保障计划分布"); axes[1, 0].set_xlabel("")
 ph["MEDcode"].value_counts().plot.bar(ax=axes[1, 1], color=PALETTE[4])
 axes[1, 1].set_title("MED 类型分布"); axes[1, 1].set_xlabel("")
 for a in axes.ravel(): a.grid(alpha=.3, axis="y")
-plt.suptitle("图2  投保人基础画像", y=1.01, fontsize=13, fontweight="bold")
+# 上排子图的刻度标签会压到下排标题，留足行间距
+fig.subplots_adjust(hspace=0.45, wspace=0.28)
 plt.savefig(FIG_DIR / "02_投保人画像.png"); plt.show(); plt.close()
 
 # ---------- 图 3：机构画像 ----------
@@ -344,7 +344,6 @@ pv["专科大类"].value_counts().head(12).plot.barh(ax=axes[1], color=PALETTE[2
 axes[1].set_title("专科大类 TOP12"); axes[1].set_xlabel("机构数")
 axes[2].hist(pv["Location"], bins=20, color=PALETTE[0]); axes[2].set_title("地区码 (Location) 分布")
 for a in axes: a.grid(alpha=.3, axis="x" if a is not axes[2] else "y")
-plt.suptitle("图3  医疗机构基础画像", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "03_机构画像.png"); plt.show(); plt.close()
 
 # ---------- 图 4：时间趋势 ----------
@@ -353,14 +352,16 @@ fig, axes = plt.subplots(1, 2, figsize=(13, 4.2))
 ax = axes[0]; ax.bar(m.index, m["金额"], color=PALETTE[1])
 ax.set_xlabel("月份"); ax.set_ylabel("账单金额合计（元）"); ax.set_title("2001 年月度账单金额")
 ax2 = ax.twinx(); ax2.plot(m.index, m["频次"], color=PALETTE[4], marker="o")
-ax2.set_ylabel("索赔频次", color=PALETTE[4]); ax2.grid(False)
+ax2.set_ylabel("索赔频次", color=PALETTE[4], labelpad=10)
+ax2.grid(False)
+ax2.tick_params(axis="y", pad=6)
+fig.subplots_adjust(wspace=0.32)
 h = cl.groupby("半年").agg(金额=("账单金额", "sum"), 频次=("索赔编号", "count"))
 axes[1].bar(h.index, h["金额"], color=[PALETTE[0], PALETTE[2]]); axes[1].set_title("上下半年金额对比")
 axes[1].set_ylabel("账单金额合计（元）")
 axes[1].text(0, h["金额"].iloc[0] * 1.01, f"频次 {int(h['频次'].iloc[0])}", ha="center", fontsize=10)
 axes[1].text(1, h["金额"].iloc[1] * 1.01, f"频次 {int(h['频次'].iloc[1])}", ha="center", fontsize=10)
 for a in axes: a.grid(alpha=.3, axis="y")
-plt.suptitle("图4  时间维度：月度趋势与上下半年对比", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "04_时间与金额趋势.png"); plt.show(); plt.close()
 
 # ---------- 图 5：关键类别金额箱线图 ----------
@@ -381,7 +382,6 @@ for ax, key, ttl in zip(axes, ["ProgramCode", "机构大类", "诊断", "医疗�
         p.set_facecolor(PALETTE[1]); p.set_alpha(.6)
     ax.set_title(ttl); ax.set_xlabel("账单金额（元）")
     ax.set_xlim(0, cl["账单金额"].max() * 1.02)   # 留出右侧标签空间，避免压住箱体
-plt.suptitle("图5  关键业务类别的索赔金额分布", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "05_关键类别金额箱线图.png"); plt.show(); plt.close()
 
 # ---------- 图 6：三表关联概览 ----------
@@ -395,7 +395,6 @@ axes[1].bar(cnt_p.index, cnt_p.values, color=PALETTE[0])
 axes[1].set_title("每家机构的索赔次数分布"); axes[1].set_xlabel("索赔次数"); axes[1].set_ylabel("机构数")
 axes[1].set_xscale("symlog", linthresh=1)
 for a in axes: a.grid(alpha=.3, axis="y")
-plt.suptitle("图6  多表关联后：主体索赔强度分布", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "06_多表关联概览.png"); plt.show(); plt.close()
 
 print("EDA 图表已输出至:", FIG_DIR)
@@ -658,7 +657,10 @@ def plot_k_curve(df, title, fname, lim):
         a.grid(alpha=.3)
         a.axvline(best, ls="--", color="grey", lw=1)
         a.set_xticks(list(df["K"]))
-    plt.suptitle(f"{title}  → 选定 K = {best}", y=1.02, fontsize=13, fontweight="bold")
+    ax[0].annotate(f"选定 K = {best}", xy=(best, df["轮廓系数"].max()),
+                   xytext=(best + 0.15, df["轮廓系数"].max()),
+                   fontsize=11, fontweight="bold", color="#C00000",
+                   arrowprops=dict(arrowstyle="->", color="#C00000", lw=1.2))
     plt.savefig(FIG_DIR / fname); plt.show(); plt.close()
 
 def risk_cluster_from_prof(prof):
@@ -688,7 +690,6 @@ def plot_heatmap(prof, keys, title, fname):
             ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=8.5,
                     color="white" if abs(v) > vmax * .6 else "black")
     plt.colorbar(im, ax=ax, shrink=.82, label="z-score 差")
-    plt.title(title, fontsize=13, fontweight="bold")
     plt.savefig(FIG_DIR / fname); plt.show(); plt.close()
 
 # ---------- 4.1 选 K ----------
@@ -696,7 +697,7 @@ ev_ph, lim_ph = eval_k(X_ph)
 print("【投保人】不同 K 的评估指标（最小簇规模下限 = %d）" % lim_ph)
 print(ev_ph.round(4).to_string(index=False))
 ev_ph.to_csv(TAB_DIR / "投保人选K指标.csv", index=False, encoding="utf-8-sig")
-plot_k_curve(ev_ph, "图7  投保人聚类选 K", "07_投保人选K曲线.png", lim_ph)
+plot_k_curve(ev_ph, "投保人聚类选 K", "07_投保人选K曲线.png", lim_ph)
 
 K_PH = choose_k(ev_ph)
 row_ph = ev_ph[ev_ph["K"] == K_PH].iloc[0]
@@ -726,7 +727,7 @@ zph = prof_ph[KEY_PH].round(2)
 print("\n【投保人】簇画像（相对全体的 z-score 差）")
 print(zph.to_string())
 zph.to_csv(TAB_DIR / "投保人簇画像.csv", encoding="utf-8-sig")
-plot_heatmap(prof_ph, KEY_PH, "图8  投保人簇画像热力图", "08_投保人簇画像热力图.png")
+plot_heatmap(prof_ph, KEY_PH, "投保人簇画像热力图", "08_投保人簇画像热力图.png")
 
 # ---------- 图 9：PCA 投影 ----------
 pca_ph = PCA(n_components=2, random_state=RANDOM_STATE).fit(X_ph)
@@ -746,7 +747,6 @@ for c, g in ph_active.groupby("簇"):
 ax.set_xscale("symlog", linthresh=1); ax.set_yscale("symlog", linthresh=1000)
 ax.set_xlabel("索赔次数（对数轴）"); ax.set_ylabel("账单总额（对数轴）")
 ax.set_title("投保人：索赔频次 vs 账单总额"); ax.legend(fontsize=8); ax.grid(alpha=.3)
-plt.suptitle("图9  投保人聚类结果可视化", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "09_投保人聚类可视化.png"); plt.show(); plt.close()
 """)
 
@@ -775,7 +775,7 @@ ev_pv, lim_pv = eval_k(X_pv)
 print("【医疗机构】不同 K 的评估指标（最小簇规模下限 = %d）" % lim_pv)
 print(ev_pv.round(4).to_string(index=False))
 ev_pv.to_csv(TAB_DIR / "机构选K指标.csv", index=False, encoding="utf-8-sig")
-plot_k_curve(ev_pv, "图10  机构聚类选 K", "10_机构选K曲线.png", lim_pv)
+plot_k_curve(ev_pv, "机构聚类选 K", "10_机构选K曲线.png", lim_pv)
 
 K_PV = choose_k(ev_pv)
 row_pv = ev_pv[ev_pv["K"] == K_PV].iloc[0]
@@ -805,7 +805,7 @@ zpv = prof_pv[KEY_PV].round(2)
 print("\n【机构】簇画像（相对全体的 z-score 差）")
 print(zpv.to_string())
 zpv.to_csv(TAB_DIR / "机构簇画像.csv", encoding="utf-8-sig")
-plot_heatmap(prof_pv, KEY_PV, "图11  机构簇画像热力图", "11_机构簇画像热力图.png")
+plot_heatmap(prof_pv, KEY_PV, "机构簇画像热力图", "11_机构簇画像热力图.png")
 
 # 机构簇的静态属性构成（仅用于解释，不参与距离计算）
 print("\n【机构】各簇的机构类型构成 TOP3（用于业务解释）")
@@ -831,7 +831,6 @@ for c, g in pv_active.groupby("簇"):
 ax.set_xscale("symlog", linthresh=1); ax.set_yscale("symlog", linthresh=1000)
 ax.set_xlabel("索赔次数（对数轴）"); ax.set_ylabel("账单总额（对数轴）")
 ax.set_title("机构：索赔频次 vs 账单总额"); ax.legend(fontsize=8); ax.grid(alpha=.3)
-plt.suptitle("图12  机构聚类结果可视化", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "12_机构聚类可视化.png"); plt.show(); plt.close()
 """)
 
@@ -963,7 +962,6 @@ for ax, ct, ttl, r1, r2 in [(axes[0], ct_ph, "投保人：H1→H2 迁移矩阵",
             ax.get_yticklabels()[i].set_color(PALETTE[4]); ax.get_yticklabels()[i].set_fontweight("bold")
     ax.set_xlabel("下半年所属簇（红字=高风险簇）"); ax.set_ylabel("上半年所属簇（红字=高风险簇）")
     ax.set_title(ttl); plt.colorbar(im, ax=ax, shrink=.8)
-plt.suptitle("图13  上下半年类群迁移矩阵（全局模型预测，标签同义）", y=1.03, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "13_类群迁移矩阵.png"); plt.show(); plt.close()
 
 # 迁移明细落盘
@@ -1121,7 +1119,6 @@ if len(up_ph):
 ax.set_title("投保人金额轨迹：低→高迁移主体")
 ax.set_xlabel("H1 账单额（元）"); ax.set_ylabel("H2 账单额（元）"); ax.legend(fontsize=8)
 for a in axes: a.grid(alpha=.3, axis="y")
-plt.suptitle("图14  疑似名单风险分与迁移轨迹", y=1.03, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "14_疑似名单可视化.png"); plt.show(); plt.close()
 """)
 
