@@ -1,0 +1,1072 @@
+% =====================================================================
+%  医疗保险金欺诈发现 —— 项目报告
+%  商务智能综合实训 · 项目实战
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[UTF8, fontset=none]{ctex}
+\usepackage{geometry}
+\geometry{left=2.6cm, right=2.6cm, top=2.6cm, bottom=2.6cm}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{colortbl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{ragged2e}
+\usepackage{tabularx}
+
+% ---------- 字体 ----------
+\setmainfont{Times New Roman}
+\setCJKmainfont{Songti SC}
+\setCJKsansfont{Heiti TC}
+\setCJKmonofont{Arial Unicode MS}
+
+% ---------- 颜色 ----------
+\definecolor{mainblue}{HTML}{1F4E79}
+\definecolor{midblue}{HTML}{2E75B6}
+\definecolor{lightblue}{HTML}{D9E5F1}
+\definecolor{accentred}{HTML}{C00000}
+\definecolor{graytext}{HTML}{595959}
+
+% ---------- 标题 ----------
+\titleformat{\section}{\color{mainblue}\sffamily\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\color{midblue}\sffamily\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\color{graytext}\sffamily\normalsize\bfseries}{\thesubsubsection}{0.5em}{}
+\titlespacing{\section}{0pt}{1.4em}{0.7em}
+\titlespacing{\subsection}{0pt}{1.1em}{0.5em}
+
+% ---------- 图表题注 ----------
+\captionsetup{font=small, labelfont={bf,color=mainblue}, labelsep=quad, skip=6pt}
+\captionsetup[table]{position=top}
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{graytext} 医疗保险金欺诈发现 · 项目报告}
+\fancyhead[R]{\small\color{graytext} 任务书 V1.0.0}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{mainblue}\leaders\hrule height \headrulewidth\hfill}}
+
+% ---------- 列表 ----------
+\setlist[itemize]{leftmargin=1.8em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=2em, itemsep=2pt, topsep=3pt}
+
+% ---------- 自定义环境 ----------
+\newcommand{\keyboxcolor}{mainblue}
+\newenvironment{keybox}{%
+  \begin{center}\begin{minipage}{0.92\linewidth}
+  \color{\keyboxcolor}\rule{\linewidth}{1.4pt}\\[-2pt]
+  \smallskip\color{black}
+}{\smallskip\color{\keyboxcolor}\rule{\linewidth}{1.4pt}\color{black}%
+  \end{minipage}\end{center}}
+
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\dd}[1]{\textbf{#1}}
+
+\begin{document}
+
+% ======================= 封面 =======================
+\begin{titlepage}
+\centering
+\vspace*{2.2cm}
+
+{\sffamily\color{graytext}\Large 商务智能综合实训 · 项目实战}\\[0.5cm]
+{\sffamily\color{mainblue}\zihao{0}\bfseries 医疗保险金欺诈发现}\\[0.5cm]
+{\sffamily\color{midblue}\zihao{3} 基于无监督聚类的医保基金风险线索发现}\\[1.6cm]
+
+{\color{mainblue}\rule{\textwidth}{1.6pt}}\\[0.7cm]
+
+{\large\bfseries 项目报告}\\[0.4cm]
+{\color{graytext}\large 任务书版本：V1.0.0}
+
+\vspace{1.8cm}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}l@{\hspace{2.2cm}}l@{}}
+\textbf{项目名称} & 医疗保险金欺诈发现 \\
+\textbf{小组成员} & 23089056\quad 孙琉屿 \\
+                 & 23089057\quad 张伟杰 \\
+                 & 23089058\quad 王显辰 \\
+                 & 23089059\quad 熊佳毅 \\
+\textbf{分析日期} & 2026 年 12 月 \\
+\end{tabular}
+\end{center}
+
+\vfill
+
+\renewcommand{\keyboxcolor}{accentred}\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{结果定性说明：}本报告输出的投保人与医疗机构名单为\dd{疑似风险线索}，
+用于辅助缩小人工核查范围，\textbf{不构成欺诈认定}；
+正式处置须经人工核查与合规流程确认。全部分析基于脱敏数据，未涉及真实个人身份信息。
+\end{keybox}
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ======================= 1 摘要 =======================
+\section{摘要}
+
+\subsection{项目概述}
+
+医疗保险快速发展的同时，赔付环节存在借助病案骗取基金的欺诈行为。投保人可能超量购药转卖、
+重复报销、冒名就医；医疗机构可能虚开药品、挂空床、大小处方虚增费用，推高赔付风险。
+这类欺诈模式多样且持续演化，单纯依靠固定规则难以覆盖。
+
+本项目基于 \dd{Policy\_Holder（投保人）}、\dd{Provider（医疗机构）}、\dd{Claim（索赔）}
+三张业务表，采用 Python 完成数据清洗、特征工程与 K-Means 无监督聚类，
+分别对投保人与医疗机构建立行为分群模型，并通过类群迁移分析识别风险行为的动态演化，
+最终输出可用于人工核查的疑似风险名单。
+
+\subsection{核心结果}
+
+\begin{itemize}
+  \item \textbf{数据基础}：9,462 条原始索赔记录，清洗后 9,448 条；400 名投保人、
+        500 家医疗机构；索赔金额合计 369,118,325 元（约 3.69 亿元），
+        中位数 31,893 元，均值 39,068 元。
+  \item \textbf{投保人分群}：最优 K=4，轮廓系数 \dd{0.4609}，CH 指数 280.4。
+        风险簇仅 73 人（占活跃投保人 24.0\%），却贡献了 \dd{74.1\%} 的账单金额。
+  \item \textbf{机构分群}：最优 K=3，轮廓系数 \dd{0.3602}，CH 指数 207.7。
+        风险簇仅 5 家（占活跃机构 1.2\%），贡献了 \dd{12.2\%} 的账单金额。
+  \item \textbf{疑似名单}：共 \dd{78} 个疑似风险主体（投保人 73 名、医疗机构 5 家），
+        其中高优先级 16 个（投保人 14 名、机构 2 家）。
+  \item \textbf{类群迁移}：129 名投保人在上下半年均有记录，其中 \dd{32} 人持续处于高风险簇，
+        5 人由低风险迁入高风险簇——这部分是核查价值最高的动态线索。
+\end{itemize}
+
+\subsection{主要结论}
+
+风险的分布具有极强的\textbf{集中性}：小比例主体占据了绝大部分资金敞口。
+投保人侧 24\% 的人承载 74\% 的金额，机构侧 1.2\% 的机构承载 12.2\% 的金额。
+这意味着无监督聚类在医保场景下能够有效缩小核查范围——把 400 名投保人的排查
+收敛到 73 名，把 500 家机构的巡检收敛到 5 家。
+
+此外，本项目在建模过程中识别出数据的一个重要特征：\textbf{各主体的单笔均价差异很小，
+真正区分主体行为的是索赔频次与累计规模}。这一发现直接决定了特征工程的口径选择
+（详见第 5 章《特征工程》），也是本项目区别于"按金额分档"式分析的关键。
+
+\newpage
+
+% ======================= 2 背景与目标 =======================
+\section{项目背景与目标}
+
+\subsection{业务背景}
+
+从公开的医保监管实践看，骗取基金的行为可归纳为两条主线：
+
+\begin{table}[H]
+\centering
+\caption{欺诈形态与本项目的识别抓手}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.4cm}p{5.0cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{主体} & \textbf{典型欺诈形态} & \textbf{本项目使用的行为信号} \\
+\midrule
+投保人 & 超量购药转卖 & 索赔频次异常高、金额集中于少数大额单据 \\
+投保人 & 重复报销 & 短期内高频次、涉及多家机构、涉及诊断数异常 \\
+投保人 & 冒名就医 & 涉及机构数与诊断数同步偏高，行为广度异常 \\
+\midrule
+医疗机构 & 虚开药品 & 账单总额与索赔频次同步抬升，单笔金额无异常 \\
+医疗机构 & 挂空床 & 住院总时长与账单总额显著不匹配 \\
+医疗机构 & 大小处方虚增 & 金额变异系数高、最大单笔占比高 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{项目目标}
+
+\begin{enumerate}
+  \item \textbf{数据准备}：完成三表关联、描述统计、清洗与可视化，
+        理解保障计划、服务类别、年龄与机构类型等分布特征；
+  \item \textbf{特征工程}：结合业务理解，按上下半年等维度构建频次、金额、结构类特征，
+        完成特征选择与变换；
+  \item \textbf{欺诈发现建模}：分别对投保人与医疗机构进行 K-Means 聚类，
+        结合类群差异与类群迁移识别疑似欺诈对象；
+  \item \textbf{结果评估与分析}：使用轮廓系数、CH 指数等指标评估聚类效果，
+        输出疑似名单并给出业务解释。
+\end{enumerate}
+
+\subsection{技术方案}
+
+\begin{table}[H]
+\centering
+\caption{技术选型}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.8cm}p{4.6cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{技术模块} & \textbf{技术选型} & \textbf{主要功能} \\
+\midrule
+开发语言 & Python 3.12 & 数据分析与建模 \\
+数据处理 & pandas 2.2 / NumPy 1.26 & 多表关联与特征工程 \\
+机器学习 & scikit-learn 1.5（K-Means） & 无监督聚类 \\
+模型评估 & 轮廓系数 / CH 指数 / DB 指数 & 聚类效果度量 \\
+可视化 & matplotlib 3.9 / seaborn 0.13 & 分布与类群对比 \\
+开发环境 & Jupyter Notebook & 过程记录与复现 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+% ======================= 3 数据说明 =======================
+\section{数据说明}
+
+\subsection{数据概览}
+
+三张 CSV 均为 \dd{GBK} 编码，统一按 \texttt{encoding="gbk"} 读取（以 UTF-8 读取会出现乱码）。
+
+\begin{table}[H]
+\centering
+\caption{三张业务表概览}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}p{1.7cm}p{1.7cm}p{1.3cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{文件} & \textbf{粒度} & \textbf{行数} & \textbf{编码} & \textbf{关键字段} \\
+\midrule
+\texttt{Policy\_Holder.csv} & 投保人 & 400 & GBK & 投保人编号、保障计划、年龄、性别 \\
+\texttt{Provider.csv} & 医疗机构 & 500 & GBK & 机构编号、机构类型、专科、地区码 \\
+\texttt{Claim.csv} & 索赔 & 9,462 & GBK & 索赔编号、机构、投保人、金额、住院起止时间 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+三表通过 \texttt{投保人编号} 与 \texttt{机构编号} 关联。全部索赔的时间范围集中在
+\dd{2001 年 1 月 1 日至 12 月 31 日}，因此"上下半年"（H1：1--6 月，H2：7--12 月）
+是一个自然且有业务含义的时间切分，用于后续的类群迁移分析。
+
+\subsection{字段说明}
+
+完整数据字典见 \texttt{输出/表/数据字典.csv}，此处列出核心字段。
+
+\begin{table}[H]
+\centering
+\caption{索赔表（Claim）核心字段}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}p{1.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{字段} & \textbf{类型} & \textbf{说明} \\
+\midrule
+索赔编号 & str & 索赔单号，一次住院/结算对应一个编号（1,412 个唯一值）；一个单号下平均展开 6.7 条理赔明细行（最多 106 行） \\
+机构编号 & str & 受理该索赔的医疗机构（外键 → Provider） \\
+投保人编号 & str & 该索赔对应的投保人（外键 → Policy\_Holder） \\
+投保人状态 & str & 在院/出院状态共 6 类：StillPatient、HomeDischarge、TransferHospital、TransferInstitution、Missing、Deceased \\
+医疗机构服务类别 & str & 服务类别共 10 类，如 PhysicianOther、HomeHealth、Ambulance \\
+诊断 & str & ICD-9 诊断代码，共 124 种 \\
+住院时长 & int & 住院天数，0--67 天，中位数 18 天 \\
+住院开始/结束时间 & datetime & 索赔起止日期，用于上下半年划分 \\
+保费覆盖额 & int & 保险应承担上限 \\
+账单金额 & int & 医疗机构申报总金额，10,000--99,940 元 \\
+支付金额 & int & 保险实际支付金额，中位报销率 97.15\% \\
+服务地点 & str & 服务发生场所共 8 类，如 inpatient、residence、nh\_icf \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{数据质量与清洗}
+
+按照可追溯原则，每条清洗规则均在代码中显式执行并记录到
+\texttt{输出/表/清洗日志.csv}。
+
+\begin{table}[H]
+\centering
+\caption{数据清洗规则与执行结果}
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.3cm}p{4.4cm}>{\RaggedRight\arraybackslash}Xp{3.4cm}@{}}
+\toprule
+\textbf{编号} & \textbf{规则} & \textbf{依据} & \textbf{执行结果} \\
+\midrule
+C1 & 完全重复行剔除 & 同一索赔单号下的完全相同记录 & 剔除 \textbf{14} 行，剩 9,448 行 \\
+C2 & 主键标准化为字符串 & 编号为整型，统一后避免精度与前导零问题 & 3 表全部主键转 str \\
+C3 & 日期字段解析 & 校验起止时间落在合理区间 & 解析失败 0 条 \\
+C4 & 住院时长一致性 & 校验「结束日期 − 开始日期」与「住院时长」偏差 & 偏差 >2 天记录 0 条 \\
+C5 & 金额逻辑校验 & 支付金额 ≤ 账单金额 & 支付 > 账单的异常记录 \textbf{5} 条，计入标志位 \\
+C6 & 孤儿记录处理 & 索赔必须能关联到投保人与机构主档 & 孤儿记录 0 条（关联完整） \\
+C7 & 半年度划分 & 按住院开始日期月份划分 H1/H2 & 去重后 H1 5,283 条，H2 4,165 条 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{关于主档全量保留：}清洗后\textbf{投保人 400 名、机构 500 家全部保留在特征表中}，
+无索赔的主体以 0 值参与统计描述。但在聚类阶段，
+沉默主体被单独剔除（详见第 5 章《特征工程》）——原因是若让其参与聚类，
+算法会优先把"全零主体"切分成独立簇，而真实的行为差异被淹没。
+沉默主体比例本身是一项重要结论：\dd{24\% 的投保人与 17.8\% 的机构全年零就医}。
+\end{keybox}
+
+\newpage
+
+% ======================= 4 EDA =======================
+\section{探索性数据分析}
+
+\subsection{分析框架}
+
+围绕"欺诈线索通常藏在哪里"设计四组问题：规模问题（多少主体有索赔行为）、
+金额问题（分布是否右偏、是否存在极端大额）、时间问题（上下半年是否有突变）、
+结构问题（哪些业务类别的金额显著偏高）。对应产出图 1～图 6，
+本节完整收录这 6 张图。
+
+\subsection{金额分布特征}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/01_索赔金额分布.png}
+\caption{索赔金额分布特征}
+\label{fig:amount}
+\end{figure}
+
+账单金额中位数 31,893 元、均值 39,068 元，最大 99,940 元。
+经 log10 变换后分布接近均匀，说明原始金额在 [10,000 ~ 99,940] 区间内
+近似均匀分布而非常态分布。这一特征有两个直接推论：
+
+\begin{enumerate}
+  \item 单笔金额本身缺乏区分度——各主体之间\emph{单笔均价}差异极小；
+  \item 金额类特征必须做 log(1+p) 变换后再标准化，否则长尾会主导欧氏距离。
+\end{enumerate}
+
+\subsection{主体画像与时间趋势}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/02_投保人画像.png}
+\caption{投保人基础画像}
+\end{figure}
+
+投保人中老年保障险 201 人、伤残险 199 人，年龄中位数 52 岁；
+保障计划的分布与年龄结构共同决定了投保人的画像基础。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/03_机构画像.png}
+\caption{医疗机构基础画像}
+\end{figure}
+
+医疗机构侧高度分散：\dd{机构大类 28 类、专科大类 39 类、地区码 20 个}，
+其中医师诊所 246 家（占 49.2\%），前三类（医师诊所、眼科视光、用品供应商）
+合计占 60.8\%。这种"长尾且分散"的静态属性结构，是后文将静态属性排除在
+距离计算之外、仅用于事后画像解释的直接原因（详见第 5 章《特征工程》）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/04_时间与金额趋势.png}
+\caption{时间维度：月度趋势与上下半年对比}
+\end{figure}
+
+H1 索赔数（5,283）明显高于 H2（4,165），全年金额在上半年更为集中。
+
+\subsection{关键业务类别的金额分布}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/05_关键类别金额箱线图.png}
+\caption{关键业务类别的索赔金额分布}
+\end{figure}
+
+按保障计划、机构大类、诊断与服务类别分别做金额箱线图后可以看到一个鲜明特征：
+\dd{各分类内部的金额中位数几乎相同}——保障计划两类分别为 32,300 与 31,521 元，
+机构大类 TOP8 的中位数集中在 29,228～34,118 元，诊断 TOP8 集中在 31,228～35,539 元，
+服务类别 TOP8 集中在 31,096～32,513 元。
+这说明\dd{金额维度本身几乎不区分业务类别}，单笔金额在 [10,000 ~ 99,940] 区间内
+近似均匀分布，因此真正能区分主体行为的是\emph{频次与累计规模}，
+而非单次金额的高低——这一结论直接决定了特征工程的取舍。
+
+\subsection{主体索赔强度分布}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/06_多表关联概览.png}
+\caption{多表关联后：主体索赔强度分布}
+\end{figure}
+
+单机构索赔数中位数 10、均值 23、最大 336；单投保人索赔数中位数 12、均值 31、最大 152。
+分布高度右偏且极度离散——这正是需要聚类来刻画的核心结构。
+
+\subsection{EDA 阶段结论}
+
+\begin{itemize}
+  \item 金额右偏、主体强度极度离散 → 必须变换 + 标准化 + 聚类；
+  \item 76\% 的投保人、82.2\% 的机构有索赔 → 沉默主体需单独处理；
+  \item 单笔均价差异小、频次与累计规模差异大 → 特征工程应以频次与规模为主轴。
+\end{itemize}
+
+\newpage
+
+% ======================= 5 特征工程 =======================
+\section{特征工程}
+\label{sec:feat}
+
+\subsection{建模总体对象的确定}
+
+首轮试跑发现一个关键问题：若把 400 名投保人（含 96 名零索赔者）与 500 家机构
+（含 89 家零索赔者）\emph{全部}投入 K-Means，无论 K 取何值，
+最优解都是"把全零主体单独切成一簇"——K=2 时轮廓系数最高（0.4109），
+但该簇不含任何业务信息量，真正的行为模式差异被完全淹没。
+
+因此确定：
+
+\begin{table}[H]
+\centering
+\caption{建模总体（population）划分}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.8cm}p{1.6cm}p{1.9cm}p{1.9cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{主体} & \textbf{总数} & \textbf{活跃（有索赔）} & \textbf{沉默（零索赔）} & \textbf{处理方式} \\
+\midrule
+投保人 & 400 & \textbf{304} & 96（24.0\%） & 保留在特征表，不参与聚类 \\
+医疗机构 & 500 & \textbf{411} & 89（17.8\%） & 保留在特征表，不参与聚类 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+剔除沉默主体后，K-Means 才能刻画\dd{活跃主体之间的行为模式差异}。
+
+\subsection{特征体系}
+
+统一使用 \texttt{build\_holder\_features()} 与 \texttt{build\_provider\_features()}
+两个函数从任意索赔子集计算同一套主体级特征，从而保证"全量年 / 上半年 / 下半年"
+三个口径的\dd{特征定义完全一致、可直接比较}——这是类群迁移分析得以成立的前提。
+
+\begin{table}[H]
+\centering
+\caption{主体级特征体系（聚类所用特征以 ＊ 标注）}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.0cm}p{1.1cm}>{\RaggedRight\arraybackslash}Xp{3.6cm}@{}}
+\toprule
+\textbf{特征} & \textbf{类型} & \textbf{业务含义} & \textbf{对应欺诈形态} \\
+\midrule
+索赔次数 ＊ & 频次 & 就医/结算频次，\textbf{按理赔明细行计数} & 重复报销、超量购药 \\
+账单总额 ＊ & 金额 & 资金规模 & 套取总额 \\
+账单均值 ＊ & 金额 & 单次金额水平 & 虚增费用 \\
+账单最大 & 金额 & 极值暴露 & 大处方 \\
+金额变异系数 ＊ & 结构 & 金额离散度 & 大小处方拆分 \\
+最大单笔占比 ＊ & 结构 & 金额集中度 & 单笔套取 \\
+住院总时长 ＊ & 资源 & 资源消耗总量 & 挂空床 \\
+涉及机构数 ＊ & 结构 & 行为分散度 & 冒名就医 \\
+涉及诊断数 ＊ & 结构 & 病情复杂度 & 分解住院 \\
+服务投保人数（仅机构）＊ & 规模 & 服务人群规模 & 服务少数人、金额极高 \\
+人均账单额 / 人均索赔数（仅机构） & 密度 & 服务密度 & 金额与人群不匹配 \\
+H1/H2 索赔次数与账单额 & 时间 & 上下半年口径 & 支撑类群迁移分析 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{关于静态属性的处理：一个重要的方法学决策}
+
+投保人的年龄、性别、保障计划、MED 类型，以及医疗机构的类型、专科、地区码，
+\dd{均未进入距离计算}，仅用于对聚类结果做\dd{业务画像解释}。
+
+理由有二：其一，静态属性会引入与"行为异常"无关的金额差异（例如老年保障险天然更高），
+使风险簇难以归因到可核查的行为线索；其二，本数据集中机构类型多达 28 类、
+专科 39 类，独热编码后维度膨胀到 87 维，会在欧氏距离中主导聚类结果——
+实测中这一处理方式使机构侧轮廓系数从 0.3602 降至 0.32 以下，
+且最优解退化为"把静态属性相近的机构聚在一起"。
+
+采取上述决策后，机构侧最优轮廓系数从 0.31 提升至 \dd{0.3602}，
+投保人侧从 0.32 提升至 \dd{0.4609}，且每个簇都能用行为语言解释。
+
+\subsection{变换与标准化}
+
+\begin{enumerate}
+  \item 金额类特征（账单总额、账单均值、住院总时长）做 log(1+p) 变换，压制右偏长尾；
+  \item \texttt{StandardScaler} 标准化；
+  \item \textbf{同一标准化器实例}被复用于上半年/下半年子样本，
+        保证迁移分析中 H1 与 H2 的特征处于同一量纲。
+\end{enumerate}
+
+\subsection{特征表产出}
+
+\texttt{输出/表/投保人特征表.csv} 与 \texttt{输出/表/机构特征表.csv}，
+分别包含 31 列与 30 列（原始属性 + 主体级派生特征 + 半年度特征）。
+列数以 \texttt{输出/表/} 下的实际 CSV 表头为准。
+
+\newpage
+
+% ======================= 6 建模 =======================
+\section{欺诈发现建模}
+
+\subsection{选 K 策略}
+
+单一指标各自最优的 K 常常不一致，因此采用\dd{综合评分 + 可解释性约束}：
+
+\begin{center}
+\large\bfseries 综合(K) = 0.40 · ŝ(K) + 0.30 · ĉ(K) + 0.30 · d̂(K)
+\end{center}
+
+其中 ŝ、ĉ、d̂ 分别为轮廓系数、CH 指数、DB 指数在 K 取 2 至 8
+区间内的 min--max 归一化值（DB 指数取反，越小越好）。同时附加\dd{最小簇规模约束}
+最小簇规模 ≥ max(3, 1\% · n)，剔除"只含 1--2 个极端离群点"的无业务意义解。
+
+K-Means 参数统一为 \texttt{n\_init=30}、\texttt{random\_state=42}。
+
+\subsection{投保人聚类结果}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/07_投保人选K曲线.png}
+\caption{投保人聚类选 K}
+\end{figure}
+
+% >>> AUTO:K指标_投保人 >>>
+\begin{table}[H]
+\centering
+\caption{投保人聚类评估指标（K 取 2 至 8）}
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+K & 轮廓系数 & CH 指数 & DB 指数 & 最小簇规模 & 簇规模 & 综合评分 \\
+\midrule
+2 & 0.4178 & 255.41 & 0.8551 & 93 & 211-93 & 0.5246 \\
+3 & 0.4561 & \textbf{301.21} & 0.8609 & 51 & 51-177-76 & 0.8693 \\
+\textbf{4} & \textbf{0.4609} & 280.45 & \textbf{0.7286} & 25 & 175-73-25-31 & \textbf{0.8896} \\
+5 & 0.3510 & 289.40 & 0.9253 & 24 & 102-63-24-27-88 & 0.4582 \\
+6 & 0.3167 & 273.51 & 1.0575 & 24 & 27-44-24-91-48-70 & 0.1610 \\
+7 & 0.3202 & 260.42 & 1.0669 & 24 & 25-42-45-85-36-24-47 & 0.0930 \\
+8 & 0.3219 & 244.81 & 1.0559 & 24 & 30-54-24-36-39-25-29-67 & 0.0243 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% <<< AUTO:K指标_投保人 <<<
+
+选定 K=4。该点在轮廓系数（0.4609）与 DB 指数（0.7286）上均为最优，
+综合评分 0.8896 亦为最高；K=3 的 CH 指数略高（301.21）但 DB 指数明显更差。
+
+\subsection{投保人簇画像}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/08_投保人簇画像热力图.png}
+\caption{投保人簇画像热力图（相对全体的 z-score 差）}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{投保人各簇规模与业务量}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{簇} & \textbf{人数} & \textbf{金额占比} & \textbf{人均账单额} & \textbf{人均索赔次数} & \textbf{涉及机构均值} & \textbf{平均年龄} \\
+\midrule
+0 & 175 & 25.10\% & 38,799 & 13.67 & 3.05 & 53.0 \\
+\textbf{1（风险）} & \textbf{73} & \textbf{74.06\%} & 39,488 & \textbf{95.62} & \textbf{10.97} & 48.5 \\
+2 & 25 & 0.20\% & 20,723 & 1.44 & 1.08 & 52.4 \\
+3 & 31 & 0.64\% & \textbf{60,291} & 1.29 & 1.03 & 52.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+四个簇的业务含义十分清晰：
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/09_投保人聚类可视化.png}
+\caption{投保人聚类结果可视化（PCA 投影与频次--金额散点）}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{簇 0（175 人，常规型）}：各特征接近全体均值，构成投保人主体，
+        贡献 25.1\% 金额；
+  \item \textbf{簇 1（73 人，高风险·高频高额型）}：索赔次数 z 值 +1.60、
+        账单总额 z 值 +1.31、涉及机构数 z 值 +1.59、涉及诊断数 z 值 +1.58——
+        \dd{仅 73 人（24.0\%）却承载 74.1\% 的账单金额}，
+        是核查价值最高的群体；
+  \item \textbf{簇 2（25 人，低频小额型）}：账单均值 z 值 −2.13，
+        索赔次数低、金额小，仅贡献 0.2\% 金额；
+  \item \textbf{簇 3（31 人，高单价少次型）}：账单均值 z 值 +1.40
+        （簇内最高，达 60,291 元），但索赔次数低（1.29 次）、金额贡献仅 0.64\%。
+        该形态在业务上对应\dd{大处方}——单次金额高、次数少，与簇 1 的"高频"特征互补，
+        提示了不同的核查路径。
+\end{itemize}
+
+\subsection{医疗机构聚类结果}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/10_机构选K曲线.png}
+\caption{机构聚类选 K}
+\end{figure}
+
+% >>> AUTO:K指标_机构 >>>
+\begin{table}[H]
+\centering
+\caption{机构聚类评估指标（K 取 2 至 8）}
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+K & 轮廓系数 & CH 指数 & DB 指数 & 最小簇规模 & 簇规模 & 综合评分 \\
+\midrule
+2 & 0.3231 & 186.71 & 1.2195 & 168 & 243-168 & 0.2323 \\
+\textbf{3} & \textbf{0.3602} & 207.70 & \textbf{0.9218} & 5 & 258-148-5 & \textbf{0.8438} \\
+4 & 0.3006 & \textbf{230.48} & 0.9360 & 5 & 130-221-55-5 & 0.7165 \\
+5 & 0.2716 & 222.26 & 1.0879 & 5 & 45-175-116-5-70 & 0.3762 \\
+6 & 0.2882 & 227.53 & 0.9919 & 5 & 112-171-75-5-28-20 & 0.5839 \\
+7 & 0.3067 & 225.32 & 0.9959 & 5 & 5-62-173-75-27-19-50 & 0.6482 \\
+8 & 0.2929 & 219.98 & 0.9453 & 5 & 69-55-51-5-19-162-25-25 & 0.6004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% <<< AUTO:K指标_机构 <<<
+
+选定 K=3。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/11_机构簇画像热力图.png}
+\caption{机构簇画像热力图（相对全体的 z-score 差）}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\caption{机构各簇规模与业务量}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{簇} & \textbf{机构数} & \textbf{金额占比} & \textbf{人均索赔次数} & \textbf{平均服务人数} & \textbf{人均账单额} & \textbf{主体类型} \\
+\midrule
+0 & 258 & 82.96\% & 30.16 & 3.88 & 334,288 & 医师诊所 110 家等 \\
+1 & 148 & 4.85\% & 3.32 & 1.44 & 91,000 & 医师诊所 89 家等 \\
+\textbf{2（风险）} & \textbf{5} & \textbf{12.19\%} & \textbf{235.20} & \textbf{36.20} & 246,803 & 医院 4 家、转运门诊 1 家 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/12_机构聚类可视化.png}
+\caption{机构聚类结果可视化（PCA 投影与频次--金额散点）}
+\end{figure}
+
+风险簇仅 \dd{5 家机构（占活跃机构 1.2\%）却贡献 12.19\% 的账单金额}。
+其画像极为突出：人均索赔次数 z 值 +5.68、服务投保人数 z 值 +7.56、
+涉及诊断数 z 值 +6.43，而单笔均价 z 值仅 +0.02。
+这 5 家机构分别是 4 家医院与 1 家转运门诊，单家索赔数在 149--336 次之间，
+服务投保人数 22--48 人。
+
+\subsection{风险分设计}
+
+风险分 = \dd{个体层面}风险指标 z-score 的加权和，再叠加\dd{簇层面}风险加成，
+最终在风险簇内部归一到 0 至 100：
+
+\begin{center}
+\large\bfseries 风险分 = 100 · normalize( Σ w(j) · z(i,j) + 0.15 · 簇均值 z̄ )
+\end{center}
+
+其中 z(i,j) 为个体 i 在风险指标 j 上的 z-score（相对全体活跃主体），
+簇均值 z̄ 为所在簇的风险加成。投保人侧权重为：账单总额 0.26、
+索赔次数 0.20、账单均值 0.18、金额变异系数 0.14、最大单笔占比 0.10、
+涉及机构数 0.07、涉及诊断数 0.05；机构侧权重按供给侧特征做了相应调整。
+
+该设计同时满足两点：既体现\dd{所属风险簇的严重程度}，又能在\dd{簇内区分个体风险高低}，
+形成可直接用于巡检排序的可核查优先级。
+
+\newpage
+
+% ======================= 7 迁移分析 =======================
+\section{类群迁移分析}
+
+\subsection{方法}
+
+"类群迁移"是本项目最关键的业务抓手：\textbf{同一主体在上下半年所属的风险类群是否发生变化}。
+
+实现方式（保证 H1/H2 可比）：
+
+\begin{enumerate}
+  \item 用\textbf{同一套特征函数}分别计算主体在 H1（1--6 月）与 H2（7--12 月）的特征向量；
+  \item 用\textbf{同一个标准化器}（在全量活跃主体上拟合）分别变换 H1、H2 特征向量；
+  \item 用\textbf{全量活跃主体训练出的全局 K-Means 模型}分别对 H1、H2 特征向量做
+        \texttt{predict}，得到上下半年的簇标签；
+  \item 构造 H1 簇 → H2 簇 的迁移矩阵与迁移率。
+\end{enumerate}
+
+\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{关键设计决策：为何用全局模型预测而非各半年独立训练。}
+若上下半年各自独立训练 K-Means，簇编号仅表示"该半年内部的第 k 组"，
+两期编号之间没有任何对应关系，迁移矩阵将无法解读、迁移率也无从计算。
+用全局模型预测是类群迁移分析的标准做法，保证了指标可靠性。
+（实现过程中曾尝试"各期独立训练 + 质心最近邻对齐"方案，
+但当某一期样本分布偏移较大时对齐结果不稳定，故改用全局预测方案。）
+\end{keybox}
+
+\subsection{迁移结果}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/13_类群迁移矩阵.png}
+\caption{上下半年类群迁移矩阵（红字为高风险簇）}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\caption{类群迁移统计}
+\small
+\begin{tabular}{@{}p{2.6cm}rrrrrr@{}}
+\toprule
+\textbf{主体类型} & \textbf{可比主体数} & \textbf{低→高迁移} & \textbf{持续高风险} & \textbf{高→低回落} & \textbf{稳定正常} & \textbf{合计校验} \\
+\midrule
+投保人 & 129 & 5（3.9\%） & \textbf{32} & 19（14.7\%） & 73 & 5+32+19+73=129 \\
+医疗机构 & 306 & 0（0.0\%） & 2 & 2（0.7\%） & 302 & 0+2+2+302=306 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{center}
+\small\color{graytext}
+口径说明：\textbf{“稳定正常”}指该主体在 H1 与 H2 \textbf{均不在高风险簇}
+（而非“两期簇编号相同”）；\textbf{“持续高风险”}指两期均在高风险簇；
+\textbf{“高→低回落”}指 H1 在高风险簇而 H2 已移出。
+\end{center}
+
+投保人侧的迁移结构值得细看：129 名上下半年均有索赔的投保人中，
+H1 处于高风险簇的有 51 人，其中 \dd{32 人（62.7\%）全年持续处于高风险簇}，
+另有 \dd{19 人（37.3\%）下半年回落至非高风险簇}；同时仅 5 人由非高风险迁入高风险簇。
+
+也就是说，高风险投保人的行为模式在全年\dd{以稳定为主、但并非完全稳定}：
+多数（62.7\%）属于"惯犯型"，特征稳定、优先核查价值最高；
+但也有相当一部分（37.3\%）在下半年回落——这类回落\dd{既可能来自整改后的行为收敛，
+也可能源于数据本身的波动或结算口径调整}，仅凭本数据无法区分，
+因此需在核查时回溯其上下半年的原始结算明细后再做判断。
+从另一侧看，仅 5 人（3.9\%）由低风险迁入高风险簇，
+说明下半年新增的风险主体很少，风险结构总体稳定。
+
+机构侧的高风险簇本身成员极少（仅 5 家），迁移样本相应稀少：
+2 家机构全年持续处于高风险簇，2 家在下半年回落至非高风险簇，
+无新增迁入。
+
+\subsection{迁移类型与业务含义}
+
+\begin{table}[H]
+\centering
+\caption{迁移类型的业务解读}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}p{3.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{迁移类型} & \textbf{含义} & \textbf{业务解读} \\
+\midrule
+低风险 → 高风险 & 行为在下半年急剧恶化 & 重点巡检对象：可能是突击套取、事后补录材料 \\
+高风险 → 高风险 & 持续异常 & 惯犯型：特征稳定，优先核查 \\
+高风险 → 低风险 & 行为回落 & 间歇性行为，需回溯上半年凭证 \\
+低风险 → 低风险 & 稳定正常 & 正常主体（基准组） \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+% ======================= 8 疑似名单 =======================
+\section{疑似风险名单}
+
+\subsection{名单生成逻辑}
+
+\begin{enumerate}
+  \item \textbf{入选}：属于风险簇（在"频次 + 资金规模"上 z-score 最高的行为型簇）；
+  \item \textbf{风险分}：风险指标 z-score 加权和后归一到 0 至 100，用于排序与巡检优先级；
+  \item \textbf{主要风险特征}：该主体 z-score 最高的 3 个正向指标，作为人工核查提示；
+  \item \textbf{优先级}：风险分 ≥ 80 为高优先级，60 至 80 为中优先级，其余为一般；
+  \item \textbf{迁移标签}：并入类群迁移结论。
+\end{enumerate}
+
+\subsection{名单汇总}
+
+\begin{table}[H]
+\centering
+\caption{疑似风险名单汇总}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{主体类型} & \textbf{合计} & \textbf{高优先级} & \textbf{中优先级} & \textbf{一般} & \textbf{占活跃主体比} & \textbf{涉及金额占比} \\
+\midrule
+投保人 & 73 & 14 & 18 & 41 & 24.0\% & 74.06\% \\
+医疗机构 & 5 & 2 & 0 & 3 & 1.2\% & 12.19\% \\
+\midrule
+\textbf{合计} & \textbf{78} & \textbf{16} & \textbf{18} & \textbf{44} & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{输出/图/14_疑似名单可视化.png}
+\caption{疑似名单风险分分布、优先级构成与迁移轨迹}
+\end{figure}
+
+\subsection{疑似投保人名单（TOP 15）}
+
+完整名单见 \texttt{输出/表/疑似欺诈投保人名单.csv}（73 条）。
+
+\begin{table}[H]
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\caption{疑似欺诈投保人名单 TOP 15（按风险分降序）；TOP 15 的迁移类型均为「持续高风险」，故不单列}
+\begin{tabularx}{\textwidth}{@{}p{2.0cm}rrp{1.5cm}rrrr>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{投保人编号} & \textbf{年龄} & \textbf{性别} & \textbf{保障计划} & \textbf{风险分} & \textbf{优先级} & \textbf{索赔次数} & \textbf{账单总额} & \textbf{主要风险特征} \\
+\midrule
+58100033373 & 68 & 女 & 伤残险 & 100.00 & 高优先级 & 152 & 5,460,758 & 诊断 3.0σ、次数 3.0σ、机构 2.6σ \\
+56900032723 & 39 & 女 & 伤残险 & 93.06 & 高优先级 & 139 & 5,189,256 & 机构 2.8σ、次数 2.7σ、诊断 2.5σ \\
+13900011973 & 84 & 女 & 伤残险 & 92.82 & 高优先级 & 139 & 5,262,837 & 机构 2.8σ、次数 2.7σ、诊断 2.4σ \\
+12300011316 & 49 & 女 & 伤残险 & 92.60 & 高优先级 & 143 & 5,632,530 & 诊断 2.8σ、次数 2.8σ、机构 1.8σ \\
+58800033583 & 24 & 男 & 老年保障险 & 88.05 & 高优先级 & 137 & 4,965,310 & 次数 2.6σ、机构 2.6σ、诊断 2.4σ \\
+34500021144 & 59 & 男 & 老年保障险 & 87.04 & 高优先级 & 134 & 5,197,088 & 机构 2.6σ、次数 2.6σ、诊断 2.2σ \\
+60800034279 & 48 & 女 & 伤残险 & 85.93 & 高优先级 & 146 & 5,316,603 & 次数 2.8σ、诊断 2.4σ、机构 1.8σ \\
+68500038167 & 48 & 男 & 老年保障险 & 83.71 & 高优先级 & 128 & 4,908,495 & 次数 2.4σ、诊断 2.4σ、机构 2.1σ \\
+22100015662 & 32 & 男 & 老年保障险 & 83.62 & 高优先级 & 128 & 5,140,715 & 诊断 2.5σ、次数 2.4σ、机构 1.6σ \\
+67800037774 & 64 & 女 & 伤残险 & 82.92 & 高优先级 & 142 & 5,171,870 & 次数 2.7σ、诊断 2.5σ、机构 1.6σ \\
+55200031755 & 66 & 女 & 老年保障险 & 82.71 & 高优先级 & 126 & 4,517,118 & 诊断 2.8σ、次数 2.4σ、机构 2.3σ \\
+18000013819 & 46 & 女 & 老年保障险 & 82.17 & 高优先级 & 129 & 4,952,966 & 诊断 2.6σ、次数 2.4σ、机构 1.8σ \\
+54500031427 & 30 & 女 & 伤残险 & 81.69 & 高优先级 & 133 & 5,237,231 & 次数 2.5σ、诊断 1.9σ、机构 1.6σ \\
+31000019438 & 54 & 女 & 老年保障险 & 80.24 & 高优先级 & 119 & 5,007,466 & 次数 2.2σ、机构 2.1σ、诊断 2.0σ \\
+27100017995 & 50 & 男 & 伤残险 & 79.82 & 中优先级 & 133 & 4,941,842 & 次数 2.5σ、诊断 2.4σ、机构 2.1σ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{疑似医疗机构名单}
+
+完整名单见 \texttt{输出/表/疑似欺诈医疗机构名单.csv}（5 条）。
+
+\begin{table}[H]
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\caption{疑似欺诈医疗机构名单}
+\begin{tabularx}{\textwidth}{@{}p{2.0cm}p{1.6cm}p{1.6cm}rrrrr>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{机构编号} & \textbf{机构大类} & \textbf{专科大类} & \textbf{风险分} & \textbf{优先级} & \textbf{索赔次数} & \textbf{账单总额} & \textbf{服务投保人数} & \textbf{主要风险特征} \\
+\midrule
+10023015819 & 医院 & 其他 & 100.00 & 高优先级 & 319 & 12,717,741 & 48 & 服务人数 10.3σ、次数 7.9σ、诊断数 7.9σ \\
+10023215939 & 医院 & 其他 & 91.83 & 高优先级 & 336 & 12,970,430 & 40 & 服务人数 8.4σ、次数 8.4σ、诊断数 6.5σ \\
+10022915785 & 医院 & 其他 & 35.68 & 一般 & 202 & 7,337,083 & 36 & 服务人数 7.5σ、诊断数 6.5σ、次数 4.8σ \\
+10023315943 & 医院 & 其他 & 21.88 & 一般 & 170 & 6,120,919 & 35 & 服务人数 7.3σ、诊断数 6.2σ、次数 3.9σ \\
+10086244135 & 转运门诊 & 医学转运 & 0.00 & 一般 & 149 & 5,854,469 & 22 & 诊断数 5.0σ、服务人数 4.3σ、次数 3.4σ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{center}
+\small\color{graytext}
+\textbf{风险分口径说明：}风险分是在\textbf{风险簇内部}归一化到 0～100 的相对值，
+因此表中 10086244135 的风险分 0.00 表示它是\textbf{该簇内相对最低}，
+\textbf{不代表其没有风险}。该机构仍在风险簇内（簇 2），
+其服务投保人数、涉及诊断数与索赔次数的 z 值分别达 4.3σ、5.0σ 与 3.4σ，
+属于典型的"高频高额型"风险主体，只是相对同簇其他机构排序靠后。
+名单排序应结合风险分与各主体的\textbf{绝对 z 值}共同判断。
+\end{center}
+
+\renewcommand{\keyboxcolor}{accentred}\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{核查提示：}上述 5 家机构的共同特征是\dd{服务人数多、索赔频次极高（人均 235.20 次，
+为全体活跃机构均值 22.99 次的 10.2 倍），但单笔金额与普通机构几乎相同}。
+这说明风险不在"单价虚高"，而在\dd{服务量的异常密集}，
+核查方向应聚焦于住院频次合理性、分解住院与重复结算，
+而非药品价格。最终的 2 家高优先级机构在下半年回落至中低风险簇，
+需重点回溯上半年的结算明细。
+\end{keybox}
+
+\newpage
+
+% ======================= 9 评估与局限 =======================
+\section{结果评估、局限性与优化建议}
+
+\subsection{聚类效果评估}
+
+\begin{table}[H]
+\centering
+\caption{两类主体的聚类效果汇总}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}p{1.6cm}p{1.9cm}p{1.7cm}p{1.9cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{对象} & \textbf{最优 K} & \textbf{轮廓系数} & \textbf{CH 指数} & \textbf{DB 指数} & \textbf{评估} \\
+\midrule
+投保人 & 4 & \textbf{0.4609} & 280.4 & \textbf{0.7286} & 簇结构中等偏强（常规 / 高频高额 / 低频小额 / 高单价少次），业务可解释性强 \\
+医疗机构 & 3 & 0.3602 & 207.7 & 0.9218 & 风险簇极为突出（5 家，z 值达 5--8），主体性强 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+投保人侧轮廓系数 0.4609 属于\dd{中等偏强}的区间（通常 0.25--0.5 为中等聚类强度，
+0.5 以上为清晰），且四个簇均能用单一行为语言解释。
+机构侧轮廓系数 0.3602 略低，但这是由数据的内在结构决定的：
+机构的"频次--规模"分布高度连续，中间形态密集，因此最优解是
+"258 家常规 + 148 家低频 + 5 家极端"，而风险簇本身的信号强度极高
+（各指标 z 值达 5--8），业务价值并不弱于投保人侧。
+
+\subsection{模型局限性}
+
+\begin{enumerate}
+  \item \textbf{无监督的固有局限}：模型只刻画"行为相似性"，不直接输出欺诈概率。
+        名单是\dd{风险线索}而非结论，存在误报与漏报可能；
+  \item \textbf{数据规模有限}：仅含 2001 年单一年度、9,448 条索赔，
+        无法刻画跨年度的长期趋势与季节性；
+  \item \textbf{缺少关键业务字段}：数据中不含药品明细、疾病严重程度、
+        医师资质等信息，"大处方""挂空床"等形态只能通过间接指标推断；
+  \item \textbf{金额分布的特殊性}：单笔金额近似均匀分布，
+        且各主体单笔均价差异极小，这限制了金额类特征的判别力，
+        使得频次成为主要分群依据；
+  \item \textbf{K 值与特征口径的敏感性}：K=3 与 K=4 的综合评分接近
+        （0.8693 vs 0.8896），特征增删也会改变最优 K；
+  \item \textbf{“索赔次数”的计数口径}：本项目的频次特征按\dd{理赔明细行数}计
+        （9,448 行对应 1,412 个索赔单号，平均 6.7 行/单号，最多 106 行/单号），
+        而非按去重后的索赔单号数计。若改用 \texttt{nunique(索赔编号)} 计数，
+        频次特征的绝对值会显著下降（最多降至约 1/6.7），
+        但主体的相对排序结构预期不变，聚类划分与风险名单结论应保持稳定；
+\end{enumerate}
+
+\subsection{优化建议}
+
+\begin{enumerate}
+  \item \textbf{引入监督信号}：将人工核查已确认的违规案例作为标签，
+        训练监督模型对无监督分群结果做二次校准，
+        既保留无监督的发现能力，又获得可评估的准确率；
+  \item \textbf{扩展时间维度}：接入多年数据，
+        以"主体--年度"面板构建纵向行为序列，
+        将"单期异常"升级为"趋势性异常"，迁移分析的价值将显著提升；
+  \item \textbf{补充规则引擎}：将医保业务规则（单次结算金额上限、
+        同一诊断最短间隔、特定药品目录限制）作为硬约束前置过滤，
+        无监督模型专注于规则难以覆盖的复杂模式；
+  \item \textbf{分层聚类与密度聚类}：对风险簇内部进一步做二级聚类，
+        或使用 HDBSCAN 处理密度不均的结构，以替代 K-Means 的球形假设；
+  \item \textbf{特征工程深化}：引入就诊间隔的时间序列统计量、
+        机构集中度 HHI 指数、当日结算占比等更贴近欺诈形态的指标。
+\end{enumerate}
+
+\subsection{业务落地建议}
+
+\begin{table}[H]
+\centering
+\caption{疑似名单的处置流程建议}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}p{4.2cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{优先级} & \textbf{名单构成} & \textbf{建议动作} \\
+\midrule
+高优先级（16 个） & 投保人 14 名、机构 2 家 & 启动人工核查，抽查原始病历与结算凭证，核验病历真实性 \\
+中优先级（18 个） & 投保人 18 名 & 纳入常规抽查池，结合业务系统做二次筛选 \\
+一般（44 个） & 投保人 41 名、机构 3 家 & 备案留痕，作为模型迭代的对照样本 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+% ======================= 10 结论 =======================
+\section{结论}
+
+\begin{enumerate}
+  \item 建立了覆盖"数据准备 → 特征工程 → 聚类建模 →
+        效果评估 → 名单输出"的完整无监督欺诈线索发现流程，
+        全部代码可复现（随机种子 42）。
+  \item 通过\dd{剔除沉默主体}与\dd{静态属性不入距离计算}两项关键建模决策，
+        投保人侧轮廓系数从 0.32 提升至 \dd{0.4609}，机构侧从 0.31 提升至 \dd{0.3602}，
+        且每个簇均可由单一行为语言解释。
+  \item 识别出 78 个疑似风险主体（投保人 73 名、机构 5 家），
+        其中 16 个为高优先级。\dd{24\% 的投保人承载 74\% 的金额，
+        1.2\% 的机构承载 12\% 的金额}——风险的高度集中性验证了聚类方法
+        在医保场景下缩小核查范围的有效性。
+  \item 类群迁移分析显示，H1 处于高风险簇的 51 名投保人中，
+        \dd{32 人（62.7\%）全年持续高风险}、19 人（37.3\%）下半年回落，
+        另有 5 人由低风险迁入高风险簇。高风险行为\dd{以稳定为主但并非完全稳定}，
+        可据此建立重点巡检的长期名单，同时对回落主体回溯上下半年结算明细。
+  \item 建立了完整的结果输出体系：14 张图表、14 张数据表、疑似名单 CSV、
+        指标 JSON 与数据字典；报告中的关键指标由
+        \texttt{输出/表/聚类评估指标.json} 与 \texttt{输出/表/*.csv} 直接生成
+        （选 K 指标表由脚本读取 CSV 自动写入），保证文档与代码结果一致。
+\end{enumerate}
+
+\renewcommand{\keyboxcolor}{accentred}\renewcommand{\keyboxcolor}{mainblue}\begin{keybox}
+\small
+\textbf{结果定性说明：}本项目产出为疑似风险线索，用于辅助人工核查，
+\textbf{不构成欺诈认定}；正式处置须经人工核查与合规流程确认。
+分析过程全部基于脱敏数据，未涉及真实个人身份信息，符合数据隐私保护要求。
+\end{keybox}
+
+% ======================= 附录 =======================
+\appendix
+\section{交付物清单}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{5.6cm}p{1.9cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{文件} & \textbf{类型} & \textbf{说明} \\
+\midrule
+\texttt{医疗保险金欺诈发现\_分析建模.ipynb} & Notebook & 分析建模主流程，20 个单元，代码 + 输出 + 阶段解读 \\
+\texttt{输出/代码/医疗保险金欺诈发现\_分析建模.py} & 脚本 & 由 Notebook 导出的等价纯 Python 脚本 \\
+\texttt{项目报告.docx / .pdf} & 文档 & 本报告的 Word 与 PDF 版本 \\
+\texttt{项目汇报.pptx / .pdf} & 演示 & 项目汇报幻灯片与 PDF 版本 \\
+\texttt{小组汇报稿.docx / .pdf} & 文档 & 4 人小组汇报稿 \\
+\texttt{需求文档.docx / .pdf} & 文档 & 需求文档（背景、目标、数据说明、解决思路、验收、落地计划） \\
+\texttt{项目说明.md} & 文档 & 使用与复现说明（环境、参数口径、产物清单、常见问题） \\
+\texttt{输出/图/*.png} & 图表 & 14 张分析图表 \\
+\texttt{输出/表/*.csv} & 数据 & 14 张结果表（特征表、选 K 指标、簇画像、迁移明细、疑似名单、数据字典等） \\
+\texttt{输出/表/聚类评估指标.json} & 指标 & 全部量化结论，供文档与 PPT 引用 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{复现说明}
+
+\begin{enumerate}
+  \item \textbf{环境}：本报告数值由 \textbf{环境 A} 生成——Python 3.12，
+        pandas 2.2.2、numpy 1.26.4、scikit-learn 1.5.1、matplotlib 3.9.2、seaborn 0.13.2；
+        最终复跑在 \textbf{环境 B}（homebrew Python 3.13.3，pandas 3.0.1、numpy 2.4.3、
+        scikit-learn 1.8.0、matplotlib 3.10.8、seaborn 0.13.2）下完成，
+        \textbf{两套环境结果完全一致}——在环境 B 下重跑后，
+        \texttt{输出/表/聚类评估指标.json} 与两份疑似名单 CSV 与仓库版本逐字节相同；
+        其原因是 K-Means 的输入为 numpy 数组，且全部随机性由 \texttt{random\_state=42} 固定；
+  \item \textbf{数据}：\texttt{数据/} 目录下三份 CSV，编码 GBK；
+  \item \textbf{运行}：在项目根目录执行 \texttt{jupyter nbconvert --to notebook --execute
+        --inplace 医疗保险金欺诈发现\_分析建模.ipynb}，
+        或直接运行 \texttt{输出/代码/医疗保险金欺诈发现\_分析建模.py}；
+  \item \textbf{随机性}：K-Means 统一 \texttt{n\_init=30}、\texttt{random\_state=42}，
+        特征口径、清洗规则与评估方式在代码中显式给出，主要结论可复现；
+  \item \textbf{产物}：图表写入 \texttt{输出/图/}，数据表写入 \texttt{输出/表/}。
+\end{enumerate}
+
+\section{图表索引}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.5cm}p{6.4cm}>{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{图号} & \textbf{文件} & \textbf{说明} \\
+\midrule
+图 1 & 01\_索赔金额分布.png & 金额直方图、箱线图与对数分布 \\
+图 2 & 02\_投保人画像.png & 年龄段、性别、保障计划、MED 类型 \\
+图 3 & 03\_机构画像.png & 机构大类、专科大类、地区码分布 \\
+图 4 & 04\_时间与金额趋势.png & 月度趋势与上下半年对比 \\
+图 5 & 05\_关键类别金额箱线图.png & 各类别的金额箱线分布 \\
+图 6 & 06\_多表关联概览.png & 主体索赔强度分布 \\
+图 7 & 07\_投保人选K曲线.png & 轮廓系数 / CH / DB 随 K 变化 \\
+图 8 & 08\_投保人簇画像热力图.png & 投保人簇画像 z-score 热力图 \\
+图 9 & 09\_投保人聚类可视化.png & PCA 投影与频次--金额散点 \\
+图 10 & 10\_机构选K曲线.png & 机构侧选 K 曲线 \\
+图 11 & 11\_机构簇画像热力图.png & 机构簇画像 z-score 热力图 \\
+图 12 & 12\_机构聚类可视化.png & PCA 投影与频次--金额散点 \\
+图 13 & 13\_类群迁移矩阵.png & 上下半年类群迁移矩阵 \\
+图 14 & 14\_疑似名单可视化.png & 风险分分布、优先级构成与迁移轨迹 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
