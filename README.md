@@ -17,22 +17,39 @@
 
 ## 1. 历史结构
 
-四个项目的原历史以 merge commit 的形式挂在 `main` 上，父节点保留原仓库的提交：
+四个项目的原历史以 merge commit 的形式挂在 `main` 上，父节点保留原仓库的提交。
+以下是 `git log --oneline --graph` 的真实输出（节选）：
 
 ```
-*   feat: 导入 05 中短期能源消耗预测 当前快照
-*   merge: 纳入 05 中短期能源消耗预测 的提交历史
+* 5200bde docs: 补顶层 README —— 历史结构、数据约定、环境与提交身份
+* 83aa897 docs: 补复现校验锚点，并移除对已入库 数据.zip 的忽略
+* 2ae81e7 feat: 导入 05 中短期能源消耗预测 当前快照
+*   c5d7b9f merge: 纳入 05 中短期能源消耗预测 的提交历史
 |\
-| * docs: 新增 README（项目说明、目录结构、复现步骤、方法与结论、局限）
-| * docs: 汇报PPT、演讲稿与PDF版（第7页口径、第9页排版已修订）
+| * 2394b53 docs: 新增 README（项目说明、目录结构、复现步骤、方法与结论、局限）
+| * 2ce7901 docs: 汇报PPT、演讲稿与PDF版（第7页口径、第9页排版已修订）
+| * 8901cb0 feat: 最终特征集、10天15分钟预测、日极值与项目报告
+| * 0dd575e feat: level-shape 分解建模 + 数据驱动日历 + 两层异常清洗
+| * b0f5fe8 chore: 初始化仓库与数据加载层（GBK 解码、异构工单时间解析、日历/气象特征工程）
+* 1963011 feat: 导入 04 用户电影偏好挖掘与推荐 当前快照
+*   1999019 merge: 纳入 04 用户电影偏好挖掘与推荐 的提交历史
+|\
+| * 2eba67f chore: 补入原始数据压缩包 数据.zip（84M），闭合复现链路
+| * 0b47afc docs: 新增项目 README（348 行）
 ...
 ```
+
+仓库共 31 个提交 = 20 个原始提交 + 1 个初始化 + 4 个 merge + 4 个快照导入 + 2 个后续文档提交。
+4 个 merge 均以 `-s ours` 策略创建，其树与第一父节点相同 —— 真正的文件内容由随后的
+「导入快照」提交写入，merge 本身只承担挂载原历史的作用。
 
 查看某个项目的完整历史：
 
 ```bash
-git log --oneline -- "04 用户电影偏好挖掘与推荐"
-git log --graph --oneline --all      # 全仓库拓扑
+git log --oneline -- "04 用户电影偏好挖掘与推荐"   # 按路径过滤
+git log --oneline --graph                          # 全仓库拓扑
+git log --merges --oneline                         # 只看 4 个 merge
+git log --oneline --graph --full-history           # 完整拓扑（不做历史简化）
 ```
 
 分支 `fix/report-statistical-caliber`（原属 02 项目）已恢复，其 tip 与当时的 `main` 同点，
@@ -56,8 +73,13 @@ git log --graph --oneline --all      # 全仓库拓扑
 - `04/数据/`（469 MiB）—— `数据.zip` 的解压产物
 - `04/输出/数据源/clean_media.csv`（479 MiB）—— 由 `code/stage1_clean.py` 确定性重建
 - `04/文档/_坏掉的PDF/`、`04/文档/*.aux|*.log|*.out|*.toc` —— LaTeX 中间产物
-- `05/.venv/`、`05/analysis/build/`、`05/docs/`、`05/presentation/` —— 环境与中间产物
+- `05/.venv/`、`05/analysis/build/` —— Python 环境与构建中间产物
 - 各处的 `.DS_Store`、`__pycache__/`
+
+另有 `05/docs/` 与 `05/presentation/` 两个目录不在版本库中 ——
+**这不是被 `.gitignore` 排除**（`git check-ignore` 对它们无命中），
+而是它们本身没有可跟踪内容：`docs/` 下只有一个 `.DS_Store`（被忽略）与两个空目录，
+`presentation/` 下只有空目录，而 git 不跟踪空目录。
 
 复现方式见各项目 README。以 04 为例：
 
@@ -68,6 +90,10 @@ python3 code/stage1_clean.py         # 重建 clean_media.csv 等产物
 ```
 
 重建结果的 MD5 锚点记录在 `04 用户电影偏好挖掘与推荐/文档/项目说明_参数与复现指南.md` 第 6.3 节。
+
+**一个例外**：`04/输出/表格/01_清洗日志.txt` 与入库版本有 1 行差异 —— 日志里打印了
+输出的绝对路径，在别的机器上跑必然不同。数据行完全一致。若用「文件全等」当复现判据，
+这一条会假报错。
 
 ---
 
@@ -90,8 +116,12 @@ python3 code/stage1_clean.py         # 重建 clean_media.csv 等产物
 
 ## 4. 提交信息
 
-历史提交沿用原作者身份 `noname514X`，邮箱三种（均为原仓库既有，未作统一）：
+历史提交沿用原作者身份 `noname514X`。**原 20 个提交使用了三种邮箱**（均为原仓库既有，未作统一）：
 
-- `noname514X@users.noreply.github.com`（02 / 03 全部）
-- `149950295+noname514X@users.noreply.github.com`（04 / 05 共 10 个）
-- `noname514X@local`（04 的 `7835a08`、`a024b49` 两个）
+| 邮箱 | 提交数 | 分布 |
+|---|---|---|
+| `noname514X@users.noreply.github.com` | 8 | 02 全部 5 个 + 03 全部 3 个 |
+| `149950295+noname514X@users.noreply.github.com` | 10 | 04 的 5 个 + 05 的 5 个 |
+| `noname514X@local` | 2 | 04 最早的 `7835a08`、`a024b49` |
+
+合并后新增的提交（快照导入与文档）统一使用 `149950295+noname514X@users.noreply.github.com`。
