@@ -43,9 +43,221 @@
 # - 随机种子 `RANDOM_STATE = 42`，K-Means 使用 `n_init=20`；
 # - 特征口径、清洗规则、聚类 K 值全部在代码中显式给出，无隐式参数；
 # - 图表统一由 `matplotlib` 直接输出 PNG（`dpi=200`），中文使用 Songti SC 字体。
-
-# In[1]:
-
+#
+# ## 阶段 1：数据加载、清洗与质量校验
+# 
+# ### 1.1 加载与编码处理
+# 
+# 三张 CSV 均为 **GBK** 编码（UTF-8 解码会报错），统一按 `gbk` 读取，避免出现乱码。
+# 
+# ### 1.2 清洗规则（每条规则都在下方代码中显式执行并输出日志）
+# 
+# | 编号 | 规则 | 依据 |
+# |---|---|---|
+# | C1 | 完全重复行剔除 | 14 行为完全重复记录 |
+# | C2 | 主键标准化为字符串 | 编号为整型，标准化后避免前导零/精度问题 |
+# | C3 | 日期字段解析为 datetime | 校验起止时间不早于 1990 年 |
+# | C4 | 住院时长与日期一致性校验 | `结束 - 开始` 与 `住院时长` 偏差过大的记录标记 |
+# | C5 | 金额逻辑校验 | `支付金额 ≤ 账单金额`、`账单金额 ≥ 保费覆盖额` 为正常口径 |
+# | C6 | 孤儿记录处理 | 索赔中找不到投保人/机构主档的记录单独统计并剔除 |
+# | C7 | 半年度划分 | 以 `住院开始时间` 的月份划分 H1(1–6) / H2(7–12) |
+# 
+# 清洗后的**主档表全量保留**（400 投保人、500 机构），无索赔的主体以 0 参与后续特征计算，
+# 避免"沉默主体"因缺失而被算法忽略——这是反欺诈场景下的重要口径。
+#
+# ## 阶段 2：探索性数据分析（EDA）
+# 
+# ### 2.1 分析思路
+# 
+# 围绕"欺诈线索通常藏在哪里"设计 4 组问题：
+# 
+# 1. **规模问题**：多少投保人 / 机构有索赔行为？索赔在 400 人 / 500 家机构之间如何分布？
+# 2. **金额问题**：金额分布是否高度右偏？是否存在极端大额主体？
+# 3. **时间问题**：上下半年（2001 H1 / H2）金额与频次是否有突变（迁移信号）？
+# 4. **结构问题**：哪些保障计划、机构类型、诊断、服务类别的金额显著偏高？
+# 
+# ### 2.2 EDA 图表清单
+# 
+# | 图号 | 文件 | 说明 |
+# |---|---|---|
+# | 图 1 | `01_索赔金额分布.png` | 金额直方图 + 箱线图 + 对数分布，识别右偏与离群 |
+# | 图 2 | `02_投保人画像.png` | 年龄段分布、性别、保障计划、MED 类型 |
+# | 图 3 | `03_机构画像.png` | 机构大类分布、专科大类分布、地区码分布 |
+# | 图 4 | `04_时间与金额趋势.png` | 月度金额趋势 + 上下半年对比 |
+# | 图 5 | `05_关键类别金额箱线图.png` | 按保障计划 / 机构大类 / 诊断 / 服务类别的金额箱线 |
+# | 图 6 | `06_多表关联概览.png` | 三表关联后主体索赔强度分布 |
+# 
+# ### 2.3 阶段解读（关键结论）
+# 
+# - 索赔金额呈显著**右偏**（中位数远低于均值），少数主体金额极大
+#   → 必须做 `log1p` 变换 + 标准化，否则单一极端值会主导欧氏距离；
+# - 400 名投保人中仅 **304 人有索赔**（76%），500 家机构中 **411 家有索赔**（82%）
+#   → 沉默主体保留在特征表中，但**不参与聚类**（详见阶段 3.1）；
+# - 索赔在机构间**高度不均衡**（单机构索赔数中位数 10，均值 23，最大 338）
+#   → 机构级"频次 + 规模"特征是分群主轴；
+# - 各主体的**单笔均价差异很小**（簇间 z 值在 ±0.15 以内），
+#   真正区分主体的是**索赔频次与累计规模**——这一发现直接决定了阶段 3 的特征取舍。
+#
+# ## 阶段 3：特征工程
+# 
+# ### 3.1 建模总体对象（重要口径）
+# 
+# 经过 EDA 与首轮试跑，确定**聚类的总体（population）为"有索赔记录的活跃主体"**：
+# 
+# | 主体 | 总数 | 有索赔（活跃） | 无索赔（沉默） | 处理方式 |
+# |---|---|---|---|---|
+# | 投保人 | 400 | **304** | 96 | 沉默主体单独成组统计，不参与聚类 |
+# | 医疗机构 | 500 | **411** | 89 | 同上 |
+# 
+# **为什么这样处理**：首轮把 400/500 全量主体（含 0 索赔）投入 K-Means 时，
+# 无论 K 取何值，最优解都是"把 96/89 个全零主体单独切成一簇"（K=2 时轮廓系数最高，
+# 但该簇无任何业务信息量），真正的行为模式差异被淹没。
+# 剔除沉默主体后，K-Means 才能刻画**活跃主体之间的行为模式差异**。
+# 沉默主体本身是重要结论（24% 的投保人全年零就医），在报告中单列。
+# 
+# ### 3.2 特征体系
+# 
+# 统一使用 `build_entity_features()` 从任意索赔子集计算同一套主体级特征，
+# 从而保证"全量年 / 上半年 / 下半年"三个口径**特征定义完全一致、可直接比较**。
+# 
+# | 特征 | 计算口径 | 业务含义 | 对应欺诈形态 |
+# |---|---|---|---|
+# | 索赔次数 | 记录条数 | 就医/结算频次 | 重复报销、超量购药 |
+# | 账单总额 | 账单金额求和 | 资金规模 | 套取总额 |
+# | 账单均值 | 账单金额均值 | 单次金额水平 | 虚增费用 |
+# | 账单最大 | 账单金额最大值 | 极值暴露 | 大处方 |
+# | 金额变异系数 | 标准差 / 均值 | 金额离散度 | 大小处方拆分、虚增 |
+# | 最大单笔占比 | 最大单笔 / 总额 | 金额集中度 | 单笔套取 |
+# | 住院总时长 | 住院天数求和 | 资源消耗 | 挂空床 |
+# | 涉及机构数 | 医疗机构去重计数 | 行为分散度 | 冒名就医、多机构报销 |
+# | 涉及诊断数 | 诊断去重计数 | 病情复杂度 | 分解住院 |
+# | 服务投保人数 | 投保人去重计数（仅机构） | 服务人群规模 | 机构"服务少数人、金额极高" |
+# 
+# **探索性发现（决定了特征取舍）**：本数据集中单笔 `账单金额` 近似均匀分布于
+# [10,000, 99,940]，各机构"单次均价"差异很小；真正区分主体行为的是**索赔频次与累计规模**。
+# 因此聚类特征以"频次 + 规模 + 结构离散度"为主轴，静态属性（年龄/性别/机构类型）
+# 不进入距离计算，仅用于对聚类结果做**业务画像解释**——这一点在报告中明确说明，
+# 避免了独热编码列在欧氏距离中主导聚类的常见问题。
+# 
+# ### 3.3 变换与标准化
+# 
+# 1. 金额类特征（账单总额、账单均值、住院总时长）做 `log1p`，压制右偏长尾；
+# 2. `StandardScaler` 标准化；
+# 3. 同一 `scaler` 实例被复用于上半年/下半年子样本，保证迁移分析中
+#    H1 与 H2 的特征处于**同一量纲**，簇标签可直接对齐。
+#
+# ## 阶段 4：投保人 K-Means 聚类
+# 
+# ### 4.1 选 K 策略
+# 
+# 单一指标各自最优的 K 常常不一致，本项目采用**综合评分 + 可解释性约束**：
+# 
+# $$
+# \text{综合}(K) = 0.40 \cdot \hat{s}(K) + 0.30 \cdot \hat{c}(K) + 0.30 \cdot \hat{d}(K)
+# $$
+# 
+# 其中 $\hat{s}$、$\hat{c}$、$\hat{d}$ 分别为轮廓系数、CH 指数、DB 指数在 K 区间内的
+# min-max 归一化值（DB 指数取反，越小越好）；并附加**最小簇规模约束**
+# $\min_c |C_c| \ge \max(3, 1\% \cdot n)$，剔除"只含 1~2 个极端离群点"的无业务意义解。
+# 
+# ### 4.2 风险簇判定
+# 
+# 风险簇 = 在**业务量纲（索赔频次 + 账单规模）**上 z-score 最高的簇。
+# 
+# > 为什么不直接用"金额最高"：静态机构类型与投保人年龄、保障计划会天然带来金额差异。
+# > 风险簇判定只依据**行为频次与资金规模**，静态属性仅用于事后画像解释，
+# > 从而让名单可核查、可归因。
+# 
+# ### 4.3 风险分
+# 
+# 风险分 = 主体在风险指标上的 z-score 加权和，再按组内极值归一到 0~100，用于排序：
+# 
+# ```
+# 风险分 = 100 × normalize( w₁·z(账单总额) + w₂·z(索赔次数) + w₃·z(账单均值)
+#                         + w₄·z(金额变异系数) + w₅·z(最大单笔占比) + w₆·z(涉及机构数) )
+# ```
+# 
+# 权重按业务优先级设定：资金规模与频次权重最高，结构离散度次之。
+#
+# ## 阶段 5：医疗机构 K-Means 聚类
+# 
+# ### 5.1 与投保人建模的差异
+# 
+# 机构侧沿用同一套方法（相同选 K 规则、相同风险分框架），但特征侧重**供给侧**：
+# 
+# - 用 **服务投保人数** 替代投保人的"涉及机构数"，刻画机构的服务人群规模；
+# - 新增 **人均账单额 / 人均索赔数**，识别"服务人数少但金额极高"的机构；
+# - 机构的静态属性（机构大类、专科大类、地区码）**不进入距离计算**，
+#   只在事后用于解释簇的业务含义——避免 28 类机构类型独热编码在欧氏距离中主导聚类。
+# 
+# ### 5.2 机构侧风险判读
+# 
+# 机构的风险线索表现为：**索赔频次与累计规模显著高于同类主体，且集中于少数服务人群**。
+# 最终名单按风险分排序，用于**巡检优先级排序**，不等同于违规认定。
+#
+# ## 阶段 6：类群迁移分析
+# 
+# ### 6.1 方法
+# 
+# "类群迁移"是本项目最关键的业务抓手：**同一主体在上下半年所属的风险类群是否发生变化**。
+# 
+# 实现方式（保证 H1/H2 可比）：
+# 
+# 1. 用**同一套特征函数**分别计算主体在 H1（1–6 月）与 H2（7–12 月）的特征向量；
+# 2. 用**同一个标准化器**（在全量活跃主体上拟合）分别变换 H1、H2 特征向量，
+#    确保两个半年处于同一量纲；
+# 3. 用**全量活跃主体训练出的全局 K-Means 模型**分别对 H1、H2 的特征向量做 `predict`，
+#    得到上下半年的簇标签——由于标签来自同一套质心，**上下半年标签天然同义**，
+#    无需额外的质心匹配，迁移矩阵可直接解读；
+# 4. 构造 **H1 簇 → H2 簇** 的迁移矩阵与迁移率。
+# 
+# > **为什么用全局模型预测而非各半年独立训练**：若上下半年各自独立训练，
+# > 簇编号只是"该半年内部的第 k 组"，两期编号无对应关系，迁移矩阵将无法解读。
+# > 用全局模型预测是类群迁移分析的标准做法，也保证了迁移率指标的可靠性。
+# 
+# ### 6.2 迁移类型与业务含义
+# 
+# | 迁移类型 | 含义 | 业务解读 |
+# |---|---|---|
+# | 低风险 → 高风险 | 行为在下半年急剧恶化 | **重点巡检对象**：可能是突击套取、事后补录材料 |
+# | 高风险 → 低风险 | 行为回落 | 间歇性行为，需回溯上半年凭证 |
+# | 高风险 → 高风险 | 持续异常 | **惯犯型**：特征稳定，优先核查 |
+# | 低风险 → 低风险 | 稳定正常 | 正常主体（基准组） |
+# 
+# **迁移率** = 从"低风险簇"迁出至"高风险簇"的主体占比，衡量风险行为的动态化程度。
+#
+# ## 阶段 7：疑似欺诈名单与结果输出
+# 
+# ### 7.1 名单生成逻辑
+# 
+# 1. **入选**：属于风险簇（在"频次 + 资金规模"上 z-score 最高的行为型簇）；
+# 2. **风险分**：风险指标 z-score 加权和，归一到 0~100，用于排序与巡检优先级；
+# 3. **主要风险特征**：该主体 z-score 最高的 3 个正向指标，作为人工核查提示；
+# 4. **优先级**：风险分 ≥ 80 高优先级、60~80 中优先级、其余一般；
+# 5. **迁移标签**：并入阶段 6 的类群迁移结论。
+# 
+# ### 7.2 输出文件
+# 
+# | 文件 | 内容 |
+# |---|---|
+# | `输出/表/疑似欺诈投保人名单.csv` | 投保人疑似名单（风险分、风险特征、迁移标签） |
+# | `输出/表/疑似欺诈医疗机构名单.csv` | 机构疑似名单 |
+# | `输出/表/疑似名单汇总.csv` | 两类主体合并汇总 |
+# | `输出/表/聚类评估指标.json` | 全部量化结论（报告与 PPT 直接引用） |
+# | `输出/表/数据字典.csv` | 三表字段与派生特征说明 |
+# 
+# > **重要声明**：本名单为**疑似风险线索**，用于缩小人工核查范围，
+# > 不构成欺诈认定；正式处置须经人工核查与合规流程确认。
+#
+# ### 7.3 图 14：疑似名单可视化
+# 
+# 展示两类主体的风险分分布、优先级构成，以及"低→高"迁移主体的金额轨迹。
+#
+# ## 阶段 8：指标固化、数据字典与局限性说明
+# 
+# 将全部量化结论写入 JSON，供项目报告与汇报 PPT 直接引用，
+# 保证**文档中的每一个数字都与代码运行结果严格一致**。
+#
 
 # ===== 阶段 0：环境、依赖与复现约定 =====
 import os, sys, json, warnings, platform
@@ -128,31 +340,6 @@ print("随机种子    :", RANDOM_STATE)
 print("数据目录    :", DATA_DIR)
 print("输出目录    :", OUT_DIR)
 
-
-# ## 阶段 1：数据加载、清洗与质量校验
-# 
-# ### 1.1 加载与编码处理
-# 
-# 三张 CSV 均为 **GBK** 编码（UTF-8 解码会报错），统一按 `gbk` 读取，避免出现乱码。
-# 
-# ### 1.2 清洗规则（每条规则都在下方代码中显式执行并输出日志）
-# 
-# | 编号 | 规则 | 依据 |
-# |---|---|---|
-# | C1 | 完全重复行剔除 | 14 行为完全重复记录 |
-# | C2 | 主键标准化为字符串 | 编号为整型，标准化后避免前导零/精度问题 |
-# | C3 | 日期字段解析为 datetime | 校验起止时间不早于 1990 年 |
-# | C4 | 住院时长与日期一致性校验 | `结束 - 开始` 与 `住院时长` 偏差过大的记录标记 |
-# | C5 | 金额逻辑校验 | `支付金额 ≤ 账单金额`、`账单金额 ≥ 保费覆盖额` 为正常口径 |
-# | C6 | 孤儿记录处理 | 索赔中找不到投保人/机构主档的记录单独统计并剔除 |
-# | C7 | 半年度划分 | 以 `住院开始时间` 的月份划分 H1(1–6) / H2(7–12) |
-# 
-# 清洗后的**主档表全量保留**（400 投保人、500 机构），无索赔的主体以 0 参与后续特征计算，
-# 避免"沉默主体"因缺失而被算法忽略——这是反欺诈场景下的重要口径。
-
-# In[2]:
-
-
 # ===== 阶段 1：数据加载与清洗 =====
 CLEAN_LOG = []
 
@@ -169,12 +356,12 @@ log("载入", f"Policy_Holder {ph_raw.shape} / Provider {pv_raw.shape} / Claim {
 # ---------- 1.2 C1 重复行 ----------
 n0 = len(cl_raw)
 cl = cl_raw.drop_duplicates().reset_index(drop=True)
+cl = cl.rename(columns={"医疗机构编号": "机构编号", "投保人编号": "投保人编号"}).copy()
 log("C1 去重", f"Claim 重复行剔除 {n0 - len(cl)} 行，剩余 {len(cl)} 行")
 
 # ---------- 1.3 C2 主键标准化 ----------
 ph = ph_raw.rename(columns={"Policy_HolderID": "投保人编号"}).copy()
 pv = pv_raw.rename(columns={"ProviderID": "机构编号"}).copy()
-cl = cl_raw.rename(columns={"医疗机构编号": "机构编号", "投保人编号": "投保人编号"}).copy()
 for df, cols in ((ph, ["投保人编号"]), (pv, ["机构编号"]), (cl, ["索赔编号", "机构编号", "投保人编号"])):
     for c in cols:
         df[c] = df[c].astype("int64").astype(str)
@@ -236,57 +423,105 @@ ph["年龄段"] = pd.cut(ph["Age"], [0, 44, 59, 74, 200], labels=["0-44", "45-59
 print()
 print("清洗后：投保人", ph.shape, "| 机构", pv.shape, "| 索赔", cl.shape)
 
+# ===== 阶段 2：EDA =====
+sns.set_palette(PALETTE[:4])
 
-# ## 阶段 3：特征工程
-# 
-# ### 3.1 建模总体对象（重要口径）
-# 
-# 经过 EDA 与首轮试跑，确定**聚类的总体（population）为"有索赔记录的活跃主体"**：
-# 
-# | 主体 | 总数 | 有索赔（活跃） | 无索赔（沉默） | 处理方式 |
-# |---|---|---|---|---|
-# | 投保人 | 400 | **304** | 96 | 沉默主体单独成组统计，不参与聚类 |
-# | 医疗机构 | 500 | **411** | 89 | 同上 |
-# 
-# **为什么这样处理**：首轮把 400/500 全量主体（含 0 索赔）投入 K-Means 时，
-# 无论 K 取何值，最优解都是"把 96/89 个全零主体单独切成一簇"（K=2 时轮廓系数最高，
-# 但该簇无任何业务信息量），真正的行为模式差异被淹没。
-# 剔除沉默主体后，K-Means 才能刻画**活跃主体之间的行为模式差异**。
-# 沉默主体本身是重要结论（24% 的投保人全年零就医），在报告中单列。
-# 
-# ### 3.2 特征体系
-# 
-# 统一使用 `build_entity_features()` 从任意索赔子集计算同一套主体级特征，
-# 从而保证"全量年 / 上半年 / 下半年"三个口径**特征定义完全一致、可直接比较**。
-# 
-# | 特征 | 计算口径 | 业务含义 | 对应欺诈形态 |
-# |---|---|---|---|
-# | 索赔次数 | 记录条数 | 就医/结算频次 | 重复报销、超量购药 |
-# | 账单总额 | 账单金额求和 | 资金规模 | 套取总额 |
-# | 账单均值 | 账单金额均值 | 单次金额水平 | 虚增费用 |
-# | 账单最大 | 账单金额最大值 | 极值暴露 | 大处方 |
-# | 金额变异系数 | 标准差 / 均值 | 金额离散度 | 大小处方拆分、虚增 |
-# | 最大单笔占比 | 最大单笔 / 总额 | 金额集中度 | 单笔套取 |
-# | 住院总时长 | 住院天数求和 | 资源消耗 | 挂空床 |
-# | 涉及机构数 | 医疗机构去重计数 | 行为分散度 | 冒名就医、多机构报销 |
-# | 涉及诊断数 | 诊断去重计数 | 病情复杂度 | 分解住院 |
-# | 服务投保人数 | 投保人去重计数（仅机构） | 服务人群规模 | 机构"服务少数人、金额极高" |
-# 
-# **探索性发现（决定了特征取舍）**：本数据集中单笔 `账单金额` 近似均匀分布于
-# [10,000, 99,940]，各机构"单次均价"差异很小；真正区分主体行为的是**索赔频次与累计规模**。
-# 因此聚类特征以"频次 + 规模 + 结构离散度"为主轴，静态属性（年龄/性别/机构类型）
-# 不进入距离计算，仅用于对聚类结果做**业务画像解释**——这一点在报告中明确说明，
-# 避免了独热编码列在欧氏距离中主导聚类的常见问题。
-# 
-# ### 3.3 变换与标准化
-# 
-# 1. 金额类特征（账单总额、账单均值、住院总时长）做 `log1p`，压制右偏长尾；
-# 2. `StandardScaler` 标准化；
-# 3. 同一 `scaler` 实例被复用于上半年/下半年子样本，保证迁移分析中
-#    H1 与 H2 的特征处于**同一量纲**，簇标签可直接对齐。
+# ---------- 2.1 规模概览 ----------
+n_claim_h = cl["投保人编号"].nunique()
+n_claim_p = cl["机构编号"].nunique()
+print(f"有索赔投保人 {n_claim_h}/{len(ph)} ({n_claim_h/len(ph):.1%})；"
+      f"有索赔机构 {n_claim_p}/{len(pv)} ({n_claim_p/len(pv):.1%})")
+print("单机构索赔数分布：", cl.groupby("机构编号").size().describe().round(2).to_dict())
+print("单投保人索赔数分布：", cl.groupby("投保人编号").size().describe().round(2).to_dict())
 
-# In[3]:
+# ---------- 图 1：金额分布 ----------
+fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
+axes[0].hist(cl["账单金额"], bins=50, color=PALETTE[1], edgecolor="white")
+axes[0].set_title("索赔账单金额分布"); axes[0].set_xlabel("账单金额（元）"); axes[0].set_ylabel("频数")
+axes[1].boxplot(cl["账单金额"], vert=False, patch_artist=True,
+                boxprops=dict(facecolor=PALETTE[0], alpha=.6))
+axes[1].set_title("账单金额箱线图（右偏 + 离群）"); axes[1].set_xlabel("账单金额（元）")
+axes[2].hist(np.log10(cl["账单金额"]), bins=50, color=PALETTE[2], edgecolor="white")
+axes[2].set_title("log10(账单金额) 分布"); axes[2].set_xlabel("log10 账单金额")
+for a in axes: a.grid(alpha=.3)
+plt.savefig(FIG_DIR / "01_索赔金额分布.png"); plt.show(); plt.close()
 
+# ---------- 图 2：投保人画像 ----------
+fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+ph["年龄段"].value_counts().sort_index().plot.bar(ax=axes[0, 0], color=PALETTE[1])
+axes[0, 0].set_title("投保人年龄段分布"); axes[0, 0].set_xlabel(""); axes[0, 0].set_ylabel("人数")
+ph["Sex"].value_counts().plot.bar(ax=axes[0, 1], color=PALETTE[2]); axes[0, 1].set_title("性别分布")
+ph["ProgramCode"].value_counts().plot.bar(ax=axes[1, 0], color=PALETTE[0])
+axes[1, 0].set_title("保障计划分布"); axes[1, 0].set_xlabel("")
+ph["MEDcode"].value_counts().plot.bar(ax=axes[1, 1], color=PALETTE[4])
+axes[1, 1].set_title("MED 类型分布"); axes[1, 1].set_xlabel("")
+for a in axes.ravel(): a.grid(alpha=.3, axis="y")
+# 上排子图的刻度标签会压到下排标题，留足行间距
+fig.subplots_adjust(hspace=0.45, wspace=0.28)
+plt.savefig(FIG_DIR / "02_投保人画像.png"); plt.show(); plt.close()
+
+# ---------- 图 3：机构画像 ----------
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+pv["机构大类"].value_counts().head(12).plot.barh(ax=axes[0], color=PALETTE[1])
+axes[0].set_title("机构大类 TOP12"); axes[0].set_xlabel("机构数")
+pv["专科大类"].value_counts().head(12).plot.barh(ax=axes[1], color=PALETTE[2])
+axes[1].set_title("专科大类 TOP12"); axes[1].set_xlabel("机构数")
+axes[2].hist(pv["Location"], bins=20, color=PALETTE[0]); axes[2].set_title("地区码 (Location) 分布")
+for a in axes: a.grid(alpha=.3, axis="x" if a is not axes[2] else "y")
+plt.savefig(FIG_DIR / "03_机构画像.png"); plt.show(); plt.close()
+
+# ---------- 图 4：时间趋势 ----------
+m = cl.groupby(cl["住院开始时间"].dt.month).agg(金额=("账单金额", "sum"), 频次=("索赔编号", "count"))
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.2))
+ax = axes[0]; ax.bar(m.index, m["金额"], color=PALETTE[1])
+ax.set_xlabel("月份"); ax.set_ylabel("账单金额合计（元）"); ax.set_title("2001 年月度账单金额")
+ax2 = ax.twinx(); ax2.plot(m.index, m["频次"], color=PALETTE[4], marker="o")
+ax2.set_ylabel("索赔频次", color=PALETTE[4], labelpad=10)
+ax2.grid(False)
+ax2.tick_params(axis="y", pad=6)
+fig.subplots_adjust(wspace=0.32)
+h = cl.groupby("半年").agg(金额=("账单金额", "sum"), 频次=("索赔编号", "count"))
+axes[1].bar(h.index, h["金额"], color=[PALETTE[0], PALETTE[2]]); axes[1].set_title("上下半年金额对比")
+axes[1].set_ylabel("账单金额合计（元）")
+axes[1].text(0, h["金额"].iloc[0] * 1.01, f"频次 {int(h['频次'].iloc[0])}", ha="center", fontsize=10)
+axes[1].text(1, h["金额"].iloc[1] * 1.01, f"频次 {int(h['频次'].iloc[1])}", ha="center", fontsize=10)
+for a in axes: a.grid(alpha=.3, axis="y")
+plt.savefig(FIG_DIR / "04_时间与金额趋势.png"); plt.show(); plt.close()
+
+# ---------- 图 5：关键类别金额箱线图 ----------
+fig, axes = plt.subplots(1, 4, figsize=(19, 4.6))
+for ax, key, ttl in zip(axes, ["ProgramCode", "机构大类", "诊断", "医疗机构服务类别"],
+                        ["按保障计划", "按机构大类(TOP8)", "按诊断(TOP8)", "按服务类别"]):
+    if key == "ProgramCode":
+        d = cl.merge(ph[["投保人编号", key]], on="投保人编号", how="left")
+    elif key == "机构大类":
+        d = cl.merge(pv[["机构编号", key]], on="机构编号", how="left")
+    else:                       # 诊断 / 医疗机构服务类别 本身即索赔表字段
+        d = cl
+    top = d[key].value_counts().head(8).index
+    data = [d.loc[d[key] == t, "账单金额"].values for t in top]
+    bp = ax.boxplot(data, vert=False, patch_artist=True,
+                    tick_labels=[str(t)[:14] for t in top])
+    for p in bp["boxes"]:
+        p.set_facecolor(PALETTE[1]); p.set_alpha(.6)
+    ax.set_title(ttl); ax.set_xlabel("账单金额（元）")
+    ax.set_xlim(0, cl["账单金额"].max() * 1.02)   # 留出右侧标签空间，避免压住箱体
+plt.savefig(FIG_DIR / "05_关键类别金额箱线图.png"); plt.show(); plt.close()
+
+# ---------- 图 6：三表关联概览 ----------
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.6))
+cnt_h = cl.groupby("投保人编号").size().value_counts().sort_index().fillna(0)
+axes[0].bar(cnt_h.index, cnt_h.values, color=PALETTE[2])
+axes[0].set_title("每名投保人的索赔次数分布"); axes[0].set_xlabel("索赔次数"); axes[0].set_ylabel("投保人数")
+axes[0].set_xscale("symlog", linthresh=1)
+cnt_p = cl.groupby("机构编号").size().value_counts().sort_index().fillna(0)
+axes[1].bar(cnt_p.index, cnt_p.values, color=PALETTE[0])
+axes[1].set_title("每家机构的索赔次数分布"); axes[1].set_xlabel("索赔次数"); axes[1].set_ylabel("机构数")
+axes[1].set_xscale("symlog", linthresh=1)
+for a in axes: a.grid(alpha=.3, axis="y")
+plt.savefig(FIG_DIR / "06_多表关联概览.png"); plt.show(); plt.close()
+
+print("EDA 图表已输出至:", FIG_DIR)
 
 # ===== 阶段 3：特征工程 =====
 CL = cl.copy()
@@ -408,43 +643,6 @@ ph_feat.to_csv(TAB_DIR / "投保人特征表.csv", index=False, encoding="utf-8-
 pv_feat.to_csv(TAB_DIR / "机构特征表.csv", index=False, encoding="utf-8-sig")
 print("\n特征表已保存：投保人特征表.csv / 机构特征表.csv")
 
-
-# ## 阶段 4：投保人 K-Means 聚类
-# 
-# ### 4.1 选 K 策略
-# 
-# 单一指标各自最优的 K 常常不一致，本项目采用**综合评分 + 可解释性约束**：
-# 
-# $$
-# \text{综合}(K) = 0.40 \cdot \hat{s}(K) + 0.30 \cdot \hat{c}(K) + 0.30 \cdot \hat{d}(K)
-# $$
-# 
-# 其中 $\hat{s}$、$\hat{c}$、$\hat{d}$ 分别为轮廓系数、CH 指数、DB 指数在 K 区间内的
-# min-max 归一化值（DB 指数取反，越小越好）；并附加**最小簇规模约束**
-# $\min_c |C_c| \ge \max(3, 1\% \cdot n)$，剔除"只含 1~2 个极端离群点"的无业务意义解。
-# 
-# ### 4.2 风险簇判定
-# 
-# 风险簇 = 在**业务量纲（索赔频次 + 账单规模）**上 z-score 最高的簇。
-# 
-# > 为什么不直接用"金额最高"：静态机构类型与投保人年龄、保障计划会天然带来金额差异。
-# > 风险簇判定只依据**行为频次与资金规模**，静态属性仅用于事后画像解释，
-# > 从而让名单可核查、可归因。
-# 
-# ### 4.3 风险分
-# 
-# 风险分 = 主体在风险指标上的 z-score 加权和，再按组内极值归一到 0~100，用于排序：
-# 
-# ```
-# 风险分 = 100 × normalize( w₁·z(账单总额) + w₂·z(索赔次数) + w₃·z(账单均值)
-#                         + w₄·z(金额变异系数) + w₅·z(最大单笔占比) + w₆·z(涉及机构数) )
-# ```
-# 
-# 权重按业务优先级设定：资金规模与频次权重最高，结构离散度次之。
-
-# In[4]:
-
-
 # ===== 阶段 4：投保人聚类 =====
 K_RANGE = range(2, 9)
 MIN_CLUSTER_FRAC = 0.01     # 最小簇规模占样本比例下限
@@ -492,7 +690,10 @@ def plot_k_curve(df, title, fname, lim):
         a.grid(alpha=.3)
         a.axvline(best, ls="--", color="grey", lw=1)
         a.set_xticks(list(df["K"]))
-    plt.suptitle(f"{title}  → 选定 K = {best}", y=1.02, fontsize=13, fontweight="bold")
+    ax[0].annotate(f"选定 K = {best}", xy=(best, df["轮廓系数"].max()),
+                   xytext=(best + 0.15, df["轮廓系数"].max()),
+                   fontsize=11, fontweight="bold", color="#C00000",
+                   arrowprops=dict(arrowstyle="->", color="#C00000", lw=1.2))
     plt.savefig(FIG_DIR / fname); plt.show(); plt.close()
 
 def risk_cluster_from_prof(prof):
@@ -522,7 +723,6 @@ def plot_heatmap(prof, keys, title, fname):
             ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=8.5,
                     color="white" if abs(v) > vmax * .6 else "black")
     plt.colorbar(im, ax=ax, shrink=.82, label="z-score 差")
-    plt.title(title, fontsize=13, fontweight="bold")
     plt.savefig(FIG_DIR / fname); plt.show(); plt.close()
 
 # ---------- 4.1 选 K ----------
@@ -530,7 +730,7 @@ ev_ph, lim_ph = eval_k(X_ph)
 print("【投保人】不同 K 的评估指标（最小簇规模下限 = %d）" % lim_ph)
 print(ev_ph.round(4).to_string(index=False))
 ev_ph.to_csv(TAB_DIR / "投保人选K指标.csv", index=False, encoding="utf-8-sig")
-plot_k_curve(ev_ph, "图7  投保人聚类选 K", "07_投保人选K曲线.png", lim_ph)
+plot_k_curve(ev_ph, "投保人聚类选 K", "07_投保人选K曲线.png", lim_ph)
 
 K_PH = choose_k(ev_ph)
 row_ph = ev_ph[ev_ph["K"] == K_PH].iloc[0]
@@ -560,7 +760,7 @@ zph = prof_ph[KEY_PH].round(2)
 print("\n【投保人】簇画像（相对全体的 z-score 差）")
 print(zph.to_string())
 zph.to_csv(TAB_DIR / "投保人簇画像.csv", encoding="utf-8-sig")
-plot_heatmap(prof_ph, KEY_PH, "图8  投保人簇画像热力图", "08_投保人簇画像热力图.png")
+plot_heatmap(prof_ph, KEY_PH, "投保人簇画像热力图", "08_投保人簇画像热力图.png")
 
 # ---------- 图 9：PCA 投影 ----------
 pca_ph = PCA(n_components=2, random_state=RANDOM_STATE).fit(X_ph)
@@ -580,35 +780,14 @@ for c, g in ph_active.groupby("簇"):
 ax.set_xscale("symlog", linthresh=1); ax.set_yscale("symlog", linthresh=1000)
 ax.set_xlabel("索赔次数（对数轴）"); ax.set_ylabel("账单总额（对数轴）")
 ax.set_title("投保人：索赔频次 vs 账单总额"); ax.legend(fontsize=8); ax.grid(alpha=.3)
-plt.suptitle("图9  投保人聚类结果可视化", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "09_投保人聚类可视化.png"); plt.show(); plt.close()
-
-
-# ## 阶段 5：医疗机构 K-Means 聚类
-# 
-# ### 5.1 与投保人建模的差异
-# 
-# 机构侧沿用同一套方法（相同选 K 规则、相同风险分框架），但特征侧重**供给侧**：
-# 
-# - 用 **服务投保人数** 替代投保人的"涉及机构数"，刻画机构的服务人群规模；
-# - 新增 **人均账单额 / 人均索赔数**，识别"服务人数少但金额极高"的机构；
-# - 机构的静态属性（机构大类、专科大类、地区码）**不进入距离计算**，
-#   只在事后用于解释簇的业务含义——避免 28 类机构类型独热编码在欧氏距离中主导聚类。
-# 
-# ### 5.2 机构侧风险判读
-# 
-# 机构的风险线索表现为：**索赔频次与累计规模显著高于同类主体，且集中于少数服务人群**。
-# 最终名单按风险分排序，用于**巡检优先级排序**，不等同于违规认定。
-
-# In[5]:
-
 
 # ===== 阶段 5：机构聚类 =====
 ev_pv, lim_pv = eval_k(X_pv)
 print("【医疗机构】不同 K 的评估指标（最小簇规模下限 = %d）" % lim_pv)
 print(ev_pv.round(4).to_string(index=False))
 ev_pv.to_csv(TAB_DIR / "机构选K指标.csv", index=False, encoding="utf-8-sig")
-plot_k_curve(ev_pv, "图10  机构聚类选 K", "10_机构选K曲线.png", lim_pv)
+plot_k_curve(ev_pv, "机构聚类选 K", "10_机构选K曲线.png", lim_pv)
 
 K_PV = choose_k(ev_pv)
 row_pv = ev_pv[ev_pv["K"] == K_PV].iloc[0]
@@ -638,7 +817,7 @@ zpv = prof_pv[KEY_PV].round(2)
 print("\n【机构】簇画像（相对全体的 z-score 差）")
 print(zpv.to_string())
 zpv.to_csv(TAB_DIR / "机构簇画像.csv", encoding="utf-8-sig")
-plot_heatmap(prof_pv, KEY_PV, "图11  机构簇画像热力图", "11_机构簇画像热力图.png")
+plot_heatmap(prof_pv, KEY_PV, "机构簇画像热力图", "11_机构簇画像热力图.png")
 
 # 机构簇的静态属性构成（仅用于解释，不参与距离计算）
 print("\n【机构】各簇的机构类型构成 TOP3（用于业务解释）")
@@ -664,39 +843,7 @@ for c, g in pv_active.groupby("簇"):
 ax.set_xscale("symlog", linthresh=1); ax.set_yscale("symlog", linthresh=1000)
 ax.set_xlabel("索赔次数（对数轴）"); ax.set_ylabel("账单总额（对数轴）")
 ax.set_title("机构：索赔频次 vs 账单总额"); ax.legend(fontsize=8); ax.grid(alpha=.3)
-plt.suptitle("图12  机构聚类结果可视化", y=1.02, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "12_机构聚类可视化.png"); plt.show(); plt.close()
-
-
-# ## 阶段 6：类群迁移分析
-# 
-# ### 6.1 方法
-# 
-# "类群迁移"是本项目最关键的业务抓手：**同一主体在上下半年所属的风险类群是否发生变化**。
-# 
-# 实现方式（保证 H1/H2 可比）：
-# 
-# 1. 用**同一套特征函数**分别计算主体在 H1（1–6 月）与 H2（7–12 月）的特征向量；
-# 2. 用**同一个标准化器**（在全量活跃主体上拟合）分别变换 H1、H2 特征向量，
-#    确保两个半年处于同一量纲；
-# 3. 在 H1 子样本、H2 子样本上**各自独立训练 K-Means**（K 取全局最优值）；
-# 4. 通过**质心相似度**把 H1 的簇与 H2 的簇对齐（最近邻匹配），
-#    使迁移矩阵的行（上半年）与列（下半年）指向同一业务形态；
-# 5. 构造 **H1 簇 → H2 簇** 的迁移矩阵与迁移率。
-# 
-# ### 6.2 迁移类型与业务含义
-# 
-# | 迁移类型 | 含义 | 业务解读 |
-# |---|---|---|
-# | 低风险 → 高风险 | 行为在下半年急剧恶化 | **重点巡检对象**：可能是突击套取、事后补录材料 |
-# | 高风险 → 低风险 | 行为回落 | 间歇性行为，需回溯上半年凭证 |
-# | 高风险 → 高风险 | 持续异常 | **惯犯型**：特征稳定，优先核查 |
-# | 低风险 → 低风险 | 稳定正常 | 正常主体（基准组） |
-# 
-# **迁移率** = 从"低风险簇"迁出至"高风险簇"的主体占比，衡量风险行为的动态化程度。
-
-# In[6]:
-
 
 # ===== 阶段 6：类群迁移分析 =====
 def build_half_features(claims, key, holder=True):
@@ -791,7 +938,6 @@ for ax, ct, ttl, r1, r2 in [(axes[0], ct_ph, "投保人：H1→H2 迁移矩阵",
             ax.get_yticklabels()[i].set_color(PALETTE[4]); ax.get_yticklabels()[i].set_fontweight("bold")
     ax.set_xlabel("下半年所属簇（红字=高风险簇）"); ax.set_ylabel("上半年所属簇（红字=高风险簇）")
     ax.set_title(ttl); plt.colorbar(im, ax=ax, shrink=.8)
-plt.suptitle("图13  上下半年类群迁移矩阵（质心对齐后）", y=1.03, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "13_类群迁移矩阵.png"); plt.show(); plt.close()
 
 # 迁移明细落盘
@@ -799,33 +945,6 @@ ph_feat[["投保人编号", "Age", "Sex", "ProgramCode", "索赔次数", "账单
     mig_ph, on="投保人编号", how="inner").to_csv(TAB_DIR / "投保人迁移明细.csv", index=False, encoding="utf-8-sig")
 pv_feat[["机构编号", "机构大类", "专科大类", "索赔次数", "账单总额", "H1_账单额", "H2_账单额", "人均账单额"]].merge(
     mig_pv, on="机构编号", how="inner").to_csv(TAB_DIR / "机构迁移明细.csv", index=False, encoding="utf-8-sig")
-
-
-# ## 阶段 7：疑似欺诈名单与结果输出
-# 
-# ### 7.1 名单生成逻辑
-# 
-# 1. **入选**：属于风险簇（在"频次 + 资金规模"上 z-score 最高的行为型簇）；
-# 2. **风险分**：风险指标 z-score 加权和，归一到 0~100，用于排序与巡检优先级；
-# 3. **主要风险特征**：该主体 z-score 最高的 3 个正向指标，作为人工核查提示；
-# 4. **优先级**：风险分 ≥ 80 高优先级、60~80 中优先级、其余一般；
-# 5. **迁移标签**：并入阶段 6 的类群迁移结论。
-# 
-# ### 7.2 输出文件
-# 
-# | 文件 | 内容 |
-# |---|---|
-# | `输出/表/疑似欺诈投保人名单.csv` | 投保人疑似名单（风险分、风险特征、迁移标签） |
-# | `输出/表/疑似欺诈医疗机构名单.csv` | 机构疑似名单 |
-# | `输出/表/疑似名单汇总.csv` | 两类主体合并汇总 |
-# | `输出/表/聚类评估指标.json` | 全部量化结论（报告与 PPT 直接引用） |
-# | `输出/表/数据字典.csv` | 三表字段与派生特征说明 |
-# 
-# > **重要声明**：本名单为**疑似风险线索**，用于缩小人工核查范围，
-# > 不构成欺诈认定；正式处置须经人工核查与合规流程确认。
-
-# In[7]:
-
 
 # ===== 阶段 7：疑似名单与结果输出 =====
 RISK_W_PH = {"账单总额": .26, "索赔次数": .20, "账单均值": .18, "金额变异系数": .14,
@@ -914,14 +1033,6 @@ comb = comb[[c for c in keep if c in comb.columns]].sort_values("风险分", asc
 comb.to_csv(TAB_DIR / "疑似名单汇总.csv", index=False, encoding="utf-8-sig")
 print(f"\n合计疑似主体 {len(comb)} 条（投保人 {len(sus_ph)} + 机构 {len(sus_pv)}）")
 
-
-# ### 7.3 图 14：疑似名单可视化
-# 
-# 展示两类主体的风险分分布、优先级构成，以及"低→高"迁移主体的金额轨迹。
-
-# In[8]:
-
-
 # 图 14：疑似名单可视化
 fig, axes = plt.subplots(1, 3, figsize=(17.5, 4.9))
 ax = axes[0]
@@ -948,17 +1059,7 @@ if len(up_ph):
 ax.set_title("投保人金额轨迹：低→高迁移主体")
 ax.set_xlabel("H1 账单额（元）"); ax.set_ylabel("H2 账单额（元）"); ax.legend(fontsize=8)
 for a in axes: a.grid(alpha=.3, axis="y")
-plt.suptitle("图14  疑似名单风险分与迁移轨迹", y=1.03, fontsize=13, fontweight="bold")
 plt.savefig(FIG_DIR / "14_疑似名单可视化.png"); plt.show(); plt.close()
-
-
-# ## 阶段 8：指标固化、数据字典与局限性说明
-# 
-# 将全部量化结论写入 JSON，供项目报告与汇报 PPT 直接引用，
-# 保证**文档中的每一个数字都与代码运行结果严格一致**。
-
-# In[9]:
-
 
 # ===== 阶段 8：指标固化与数据字典 =====
 metrics = {
@@ -1067,4 +1168,3 @@ pd.DataFrame(dic, columns=["来源文件", "字段", "类型", "说明", "类别
     TAB_DIR / "数据字典.csv", index=False, encoding="utf-8-sig")
 
 print(json.dumps(metrics, ensure_ascii=False, indent=2))
-
