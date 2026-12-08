@@ -1,0 +1,31 @@
+# macOS 垃圾文件
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# LaTeX 中间产物（可由 xelatex 重新生成）
+文档/*.aux
+文档/*.log
+文档/*.out
+文档/*.toc
+文档/*.fls
+文档/*.fdb_latexmk
+文档/*.synctex.gz
+
+# 原始数据与可再生的重量级中间文件
+# —— 原始数据由 数据.zip 解压得到；clean_media.csv 由 code/stage1_clean.py 重新生成。
+# 保留其中 md5/行数说明于 文档/项目说明_参数与复现指南.md
+数据.zip
+数据/
+输出/数据源/clean_media.csv
+
+# 转换失败的 PDF（LibreOffice 缺中文字形，仅留档）
+文档/_坏掉的PDF/
+*.aux
+*.out

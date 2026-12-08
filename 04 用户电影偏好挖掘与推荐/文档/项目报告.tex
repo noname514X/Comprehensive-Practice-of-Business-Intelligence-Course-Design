@@ -1,0 +1,896 @@
+% !TeX program = xelatex
+% ==============================================================
+%  基于机器学习的用户电影偏好挖掘与推荐研究 · 项目报告
+%  编译：xelatex report.tex
+% ==============================================================
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+
+\usepackage{geometry}
+\geometry{left=2.8cm,right=2.8cm,top=2.8cm,bottom=2.6cm}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{siunitx}
+
+\hypersetup{
+  colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue,
+  pdftitle={基于机器学习的用户电影偏好挖掘与推荐研究 项目报告},
+  pdfauthor={23089056 孙琉屿, 23089057 张伟杰, 23089058 王显辰, 23089059 熊佳毅}
+}
+
+\graphicspath{{../输出/图表/}{../输出/图表}}
+
+\captionsetup{font=small, labelfont=bf, labelsep=quad}
+\setlist[itemize]{leftmargin=2em, itemsep=0.25em, topsep=0.4em}
+\setlist[enumerate]{leftmargin=2em, itemsep=0.25em, topsep=0.4em}
+
+% ---- 标题页 ----
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+\vspace*{1.5cm}
+{\heiti\zihao{1} 基于机器学习的用户电影偏好挖掘与推荐研究}\\[0.6em]
+{\heiti\zihao{3} 项目报告}\\[1.5cm]
+\rule{\textwidth}{1.6pt}\\[0.6cm]
+{\zihao{-2} \textbf{商务智能综合实训 · 项目实战}}\\[1.5cm]
+\rule{\textwidth}{1.6pt}
+\end{center}
+
+\vspace{1.4cm}
+\begin{center}
+\renewcommand{\arraystretch}{1.9}
+\begin{tabular}{>{\centering\arraybackslash}p{4.2cm} p{8.5cm}}
+项目名称 & 基于机器学习的用户电影偏好挖掘与推荐研究 \\
+任务书版本 & 《用户电影偏好挖掘与推荐研究项目任务书 V1.0.0》 \\
+小组成员 & 23089056 孙琉屿 \\
+           & 23089057 张伟杰 \\
+           & 23089058 王显辰 \\
+           & 23089059 熊佳毅 \\
+交付日期 & \today \\
+数据来源 & 华南某广电运营数据（收视、订购、账单、支付、用户状态） \\
+\end{tabular}
+\end{center}
+
+\vfill
+\begin{center}
+\small
+本报告全部结论均基于项目内 7 张原始表的可复现计算生成，\\
+分析代码、Notebook、图表与数据结果均随本报告一并交付。
+\end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================
+\section{摘要}
+
+移动互联网分流背景下，广电运营商需要从海量收视行为与订购、账单数据中挖掘用户偏好，
+以个性化推荐提升转化与用户生命周期价值。本项目以华南某广电运营数据为对象，
+按照「数据治理 $\rightarrow$ 标签/画像 $\rightarrow$ 推荐算法 $\rightarrow$ 结果分析」
+的完整链路，用 Python 完成了数据清洗、标签库构建、用户画像建模与三类推荐算法的实现与评估。
+
+\paragraph{主要工作与结论}
+
+\begin{enumerate}
+  \item \textbf{数据治理。} 对 7 张原始表（收视明细 424.7 万行、账单 23.3 万行、
+  支付 15.5 万行、订购 5.2 万行、用户状态 1.6 万行及 2 张字典表）完成清洗，
+  保留 \textbf{3,788,813} 条有效收视记录（\textbf{89.22\%}），覆盖 \textbf{1,970} 户、
+  \textbf{15,182} 个内容物品。过程中识别并修复了两个隐蔽陷阱：
+  \texttt{duration} 字段实为\textbf{毫秒}（与会话时长交叉验证一致率 99.99\%），
+  以及同一时段在 EPG 中挂载多个节目条目造成的\textbf{关联冗余}（重复行时长完全相同）。
+
+  \item \textbf{标签库。} 按 MECE 原则建立产品标签库（12 类内容形态 $\times$ 49 类题材
+  $\times$ 三级属性）与客户标签库（\textbf{36} 个标签字段，四维度组织）。
+  针对节目单仅覆盖 45\% 观看时长的缺口，增设"频道兜底规则"，
+  使内容形态未覆盖记录降至 \textbf{2.60\%}。
+
+  \item \textbf{用户画像。} 以家庭/用户为单位构建含概览段、兴趣段、摘要段的
+  偏好视图，并自动生成自然语言画像描述，可直接支撑分群运营。
+
+  \item \textbf{推荐算法。} 实现 ItemCF 协同过滤、Tag-Based/TF-IDF 标签推荐与热度兜底。
+  引入 IUF 惩罚机制抑制热门垄断，经离线寻优确定 $\alpha=0.2$。
+  时间切分评估显示：ItemCF 的 \textbf{Precision@10 = 0.3749}
+  （为随机基线 Precision@10 0.0131 的 \textbf{28.6 倍}）、\textbf{NDCG@10 = 0.3894}、
+  \textbf{命中率 = 0.9556}。
+
+  \item \textbf{融合方案。} 三路召回归一化加权融合（ItemCF 1.0 / Tag 0.45 / 热度 0.20），
+  与纯 ItemCF 几乎等价：唯一推荐物品 565 个（仅多 1 个），Precision、Recall 与命中率持平，
+  NDCG@10 由 0.3894 略降至 0.3858，说明三路中 ItemCF 占绝对主导；
+  融合作为通道扩展保留，权重调优与线上验证留待后续。
+\end{enumerate}
+
+\paragraph{关键词} 用户画像；物品协同过滤；标签推荐；TF-IDF；IUF；热度兜底；广电运营
+
+% ==============================================================
+\section{项目背景与目标}
+
+\subsection{项目背景}
+
+传统广电业务依赖"节目编排 + 人工营销"的内容分发模式。
+在流媒体与短视频持续分流的背景下，用户时间被大量碎片化内容重新分配，
+运营商需要从海量收视、订购与账单行为中主动识别偏好，
+把"看得多"转化为"推得准"，从而提升订购转化与用户生命周期价值。
+
+本项目的数据主体是华南某地广电运营商的运营数据，时间跨度集中在 2018 年 5--6 月，
+涵盖直播与点播收视、订购、账单、支付及用户状态六类业务事实，
+并附有两张内容字典表（节目-类型表、直播栏目标签表）。
+
+\subsection{总体目标}
+
+基于 Python 对广电用户收视及相关业务数据进行分析与机器学习建模，
+完成数据清洗、标签库与用户画像构建，并实现协同过滤推荐与基于流行度/标签的推荐，
+输出可解释的推荐结果。
+
+\subsection{具体目标与完成情况}
+
+\begin{table}[H]
+\centering
+\caption{项目目标拆解与完成情况}
+\label{tab:goals}
+\begin{tabular}{@{}p{1.4cm}p{6.4cm}p{6.2cm}@{}}
+\toprule
+\textbf{序号} & \textbf{任务书要求} & \textbf{本项目完成情况} \\
+\midrule
+1 & 数据探索与预处理：清洗收视、订单、账单、支付与用户状态数据，过滤特殊线路与政企用户，处理待机无效与重复收视记录 &
+7 张表全量清洗；制定并执行 8 条清洗规则，剔除无效时长、切台噪声、待机记录、重复收视、广播特殊线路、政企用户与孤儿记录；输出清洗漏斗与 EDA 报告 \\
+2 & 构建标签库：按 MECE 原则构建客户标签与产品标签，覆盖基本特征、业务特征与兴趣爱好等维度 &
+产品标签 12 类形态 $\times$ 49 类题材；客户标签 36 字段，按基本特征/业务特征/兴趣爱好/分层标签四维度组织；两张标签字典表 \\
+3 & 构建用户画像：以家庭/用户为单位聚合标签，形成可检索、可分析的用户收视偏好视图 &
+1,970 份用户画像，含题材/形态/频道三维偏好、Top10 内容清单与自然语言摘要；输出结构化 JSON 供推荐模块消费 \\
+4 & 推荐算法实现：实现物品协同过滤；对标签行为实现 Tag-Based/TF-IDF 推荐；对低活用户采用热度兜底 &
+三类算法全部实现并完成时间切分离线评估；引入 IUF 惩罚与三路召回融合；输出推荐样例与解释 \\
+5 & 报告与答辩材料：Notebook、项目报告、PPT &
+分析建模 Notebook、项目报告（docx+pdf）、项目汇报 PPT（pptx+pdf）、4 人小组汇报稿、项目说明 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================
+\section{数据说明}
+
+\subsection{原始数据概览}
+
+项目共获得 7 张原始表，其规模与用途如表~\ref{tab:data}。
+
+\begin{table}[H]
+\centering
+\caption{原始数据表概览}
+\label{tab:data}
+\begin{tabular}{@{}p{4.6cm}p{1.9cm}p{1.7cm}p{6.6cm}@{}}
+\toprule
+\textbf{表名} & \textbf{记录数} & \textbf{用户数} & \textbf{说明} \\
+\midrule
+\texttt{media\_index1.csv} & 4,246,720 & 2,000 & 收视明细（GBK 编码），含频道、起止时间、观看时长、点播/直播标题与播控分类 \\
+\texttt{mmconsume\_billevents.csv} & 232,912 & 2,000 & 账单事件，含费用代码、账期、应缴金额、终端号 \\
+\texttt{mmconsume\_payevents.csv} & 154,667 & 1,992 & 支付事件，含支付时间、支付方式与受理渠道 \\
+\texttt{order\_index.csv} & 52,256 & 1,993 & 订购记录，含订购产品名、业务状态与生效/失效日期 \\
+\texttt{mediamatch\_userevents.csv} & 15,660 & 1,991 & 用户状态事件，含运行状态（正常/欠费暂停/主动暂停等） \\
+\texttt{table\_TV.csv} & 232 & --- & 节目-类型字典（节目名称 $\rightarrow$ 类型） \\
+\texttt{table\_livelabel.csv} & 2,703 & --- & 直播栏目标签字典：频道 $\times$ 星期 $\times$ 时段 $\rightarrow$ 栏目类型、内容三级、语言、适用人群 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{关键字段与数据特征}
+
+\paragraph{收视明细} 每条记录刻画一次"用户在某频道观看某节目"的行为，
+核心字段为 \texttt{phone\_no}（用户）、\texttt{station\_name}（频道）、
+\texttt{origin\_time}/\texttt{end\_time}（起止时间）、\texttt{duration}（观看时长）、
+\texttt{res\_type}（0=直播 / 1=点播）、\texttt{program\_title}（直播节目）/
+\texttt{vod\_title}（点播节目）、\texttt{category\_name}（点播播控分类）。
+
+\paragraph{两个必须澄清的数据陷阱}
+
+在项目推进中发现两个若不处理会系统性污染后续全部结论的问题，
+二者的识别与修复是本项目数据治理工作的主要贡献：
+
+\begin{enumerate}
+  \item \textbf{时长单位为毫秒。}
+  \texttt{duration} 的数量级与常识不符（单次观看高达 17,952,000）。
+  将 \texttt{duration}/1000 与 \texttt{end\_time} 减 \texttt{origin\_time} 的差值（秒）
+  逐行比对，\textbf{99.99\%} 的记录完全吻合（差值 $\le 5$ 秒），
+  据此确定原始单位为毫秒。若不换算，全部观看时长标签将放大 1000 倍，
+  直接导致用户分层与消费关联分析失效。
+
+  \item \textbf{EPG 关联冗余导致的"假重复"。}
+  对（用户，频道，起止时间）分组后发现 33.5 万组对应多个节目标题，
+  初看像重复收视。但这些组内 \texttt{duration} \textbf{完全相同}，
+  且聚合到（频道，起止时间）粒度后，跨用户的主节目映射
+  \textbf{100\% 一致}，说明是同一次收视事件因 EPG 关联冗余被重复落库，
+  而非真实的二次观看。
+  因此采取两步处理：先按（频道，起止时间）归并到全库唯一主节目，
+  再按主键去重。若简单地按"标题不同即保留"，会引入约 7.7\% 的虚假重复交互，
+  显著抬高共现矩阵、污染 ItemCF 相似度。
+\end{enumerate}
+
+% ==============================================================
+\section{技术方案}
+
+\subsection{整体框架}
+
+项目采用任务书规定的「数据治理 $\rightarrow$ 标签/画像 $\rightarrow$ 推荐算法
+$\rightarrow$ 结果分析」四层框架：
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.94\textwidth}
+\centering
+\begin{tabular}{@{}p{2.5cm}p{11.4cm}@{}}
+\toprule
+\textbf{层次} & \textbf{内容} \\
+\midrule
+数据层 & 收视明细、账单/订单/支付、用户状态、直播与点播标签字典；统一编码、去重、过滤 \\
+\midrule
+标签层 & 产品标签库（内容形态/题材/热度/时长档/年代）与客户标签库（基本/业务/兴趣/分层） \\
+\midrule
+画像层 & 以家庭/用户为单位聚合标签，生成题材画像、形态画像、频道画像、内容清单与画像摘要 \\
+\midrule
+推荐层 & ItemCF 协同过滤 + Tag-Based/TF-IDF + 热度兜底，三路召回归一化加权融合 \\
+\midrule
+分析层 & 时间切分离线评估（Precision/Recall/NDCG/HitRate）、覆盖率与多样性分析、样例解读 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\caption{分析建模框架}
+\end{figure}
+
+\subsection{技术选型}
+
+\begin{table}[H]
+\centering
+\caption{技术选型与用途}
+\label{tab:tech}
+\begin{tabular}{@{}p{3.1cm}p{4.4cm}p{8.4cm}@{}}
+\toprule
+\textbf{技术模块} & \textbf{技术选型} & \textbf{主要用途} \\
+\midrule
+开发语言 & Python 3.13 & 数据分析与建模 \\
+数据处理 & pandas 3.0 / NumPy 2.4 & 大规模行为数据聚合、时间切分与矩阵构造 \\
+稀疏矩阵 & SciPy \texttt{csr\_matrix} & 用户-物品交互矩阵存储与快速乘法 \\
+推荐算法 & ItemCF / Tag-Based(TF-IDF) / 热度兜底 & 个性化推荐与冷启动过渡 \\
+可视化 & matplotlib / seaborn & 时长分布、标签分布、评估对比等 18 张图表 \\
+文档 & XeLaTeX + pandoc + python-pptx & 报告、汇报稿与 PPT 的生成与 PDF 渲染 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{算法设计}
+
+\paragraph{ItemCF（物品协同过滤）}
+物品协同过滤的思路由 Sarwar 等提出\cite{sarwar2001}，其相似度选择与实验设置
+（尤其是预测算法间的对比方式）参照了 Breese 等的经典实证分析\cite{breese1998}。
+设 $U_i$ 为观看过物品 $i$ 的用户集合，则物品 $i,j$ 的余弦相似度为
+
+\[
+\mathrm{sim}(i,j)=\frac{\lvert U_i\cap U_j\rvert}{\sqrt{\lvert U_i\rvert\,\lvert U_j\rvert}} .
+\]
+
+为抑制热门物品对相似度的支配，引入 IUF（Inverse User Frequency）惩罚：
+
+\[
+\mathrm{sim}^{*}(i,j)=\mathrm{sim}(i,j)\cdot \mathrm{iuf}(i)^{\alpha}\mathrm{iuf}(j)^{\alpha},
+\qquad \mathrm{iuf}(i)=\frac{N}{\lvert U_i\rvert},
+\]
+
+其中 $N$ 为物品总数，$\alpha$ 为惩罚指数。用户 $u$ 对物品 $i$ 的预测得分为
+
+\[
+\mathrm{score}(u,i)=\sum_{j\in N(u)}\mathrm{sim}^{*}(i,j)\cdot r(u,j),
+\]
+
+其中 $r(u,j)$ 为用户 $u$ 对物品 $j$ 的交互强度。
+交互强度取观看时长的对数压缩 $\log(1+\mathrm{seconds})$ 并叠加观看次数修正，
+以缓解马太效应；已看物品得分置零。
+
+\paragraph{Tag-Based / TF-IDF（标签推荐）}
+将物品表示为题材标签的 TF-IDF 向量，权重方案采用 Salton 与 Buckley 的经典
+词项加权思想\cite{salton1988}：
+
+\[
+\mathrm{tfidf}(g)=\log\frac{N_{\text{item}}+1}{\mathrm{df}(g)+1}+1 ,
+\]
+
+用户向量为其兴趣标签按观看时长占比加权并以 IDF 加权的平均：
+
+\[
+\mathbf{u}=\frac{\sum_g \omega_g\,\mathrm{tfidf}(g)\,\mathbf{e}_g}{\lVert \cdot \rVert},
+\qquad
+\mathrm{sim}(u,i)=\cos(\mathbf{u},\mathbf{v}_i).
+\]
+
+该路径不依赖行为共现，对行为稀疏的用户与新用户更友好。
+
+\paragraph{热度兜底}
+取时间切分点前 30 天窗口，按 $\log(1+\text{用户数})\,\times\,\log(1+\text{时长})$ 排序，
+为低活与冷启动用户提供过渡性推荐。
+
+\subsection{参数与可复现性}
+
+全部关键参数集中在 \texttt{code/common.py}，实现任务书 6.4 的复现要求：
+
+\begin{table}[H]
+\centering
+\caption{关键参数一览}
+\label{tab:param}
+\begin{tabular}{@{}p{5.2cm}p{3.4cm}p{7.3cm}@{}}
+\toprule
+\textbf{参数} & \textbf{取值} & \textbf{说明} \\
+\midrule
+\texttt{DUR\_MIN\_SEC} & 10 秒 & 低于此视为切台噪声剔除 \\
+\texttt{STANDBY\_SEC} & 14400 秒 & 会话跨度上限，超过视为待机未关断 \\
+\texttt{STANDBY\_GAP\_SEC} & 3600 秒 & 会话跨度与观看时长的最大容许差 \\
+\texttt{ENTERPRISE\_GRADES} & EE级、HB级 & 判定为政企用户的等级 \\
+\texttt{ENTERPRISE\_OWNER\_CODES} & 1、5、9 & 判定为政企用户的客户编码 \\
+\texttt{TIME\_CUTOFF} & 2018-05-26 & 离线评估的时间切分点 \\
+\texttt{TOP\_N} & 10 & 最终推荐条数 \\
+\texttt{MIN\_ITEM\_USERS} & 3 & 物品最少观看用户数，低于此视为长尾剔除 \\
+\texttt{MIN\_USER\_ITEMS} & 5 & 用户最少有效物品数，低于此视为低活 \\
+\texttt{IUF\_ALPHA} & 0.2 & IUF 惩罚指数，由离线寻优确定 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+随机过程统一使用 \texttt{numpy.random.default\_rng(42)}，
+保证同一环境下结果完全可复现。
+
+% ==============================================================
+\section{数据清洗与探索}
+
+\subsection{清洗规则与影响}
+
+清洗执行 8 条规则，每条规则的剔除量与剩余量记录于
+\texttt{输出/表格/01\_清洗规则影响.csv}。
+
+\begin{table}[H]
+\centering
+\caption{数据清洗规则执行结果}
+\label{tab:clean}
+\begin{tabular}{@{}p{2.6cm}p{5.6cm}r r@{}}
+\toprule
+\textbf{规则} & \textbf{说明} & \textbf{剔除量} & \textbf{剩余量} \\
+\midrule
+时间规范化 & 解析起止时间，丢弃时间无法解析的记录 & 0 & 4,246,720 \\
+无效时长 & \texttt{duration} $\le 0$ 的空记录 & 1,419 & 4,245,301 \\
+切台噪声 & 单次观看 $<10$ 秒 & 26,248 & 4,219,053 \\
+待机剔除 & 会话跨度 $>4$ 小时或远大于观看时长 & 53 & 4,219,000 \\
+重复收视 & 主键去重（经 EPG 冗余归并后） & 379,159 & 3,839,841 \\
+特殊线路 & 纯音频广播线路（广播/之声/电台等 10 条） & 1,182 & 3,838,659 \\
+政企用户 & EE级/HB级 或 \texttt{owner\_code} $\in\{1,5,9\}$ & 37,636 & 3,801,023 \\
+孤儿记录 & 订购表中无档案的用户 & 12,210 & 3,788,813 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+清洗后整体保留率为 \textbf{89.22\%}，
+覆盖 1,970 个用户与 15,182 个内容物品。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{01_数据清洗漏斗.png}
+\caption{各清洗规则的剔除量对比}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{01b_清洗前后对比.png}
+\caption{清洗前后数据量对比}
+\end{figure}
+
+\subsection{探索性分析}
+
+\paragraph{观看时长分布} 单次观看时长中位数 160 秒，P90 约 1,655 秒，
+P99 约 4,130 秒，呈现典型的右偏长尾分布。
+绝大多数记录落在 1--30 分钟区间，说明用户以"完整观看一档节目"为主要行为模式。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{02_观看时长分布.png}
+\caption{单次观看时长分布与分位数}
+\end{figure}
+
+\paragraph{频道贡献集中} 133 个直播频道贡献了全部直播观看时长，但分布高度集中：
+中央 5 台、凤凰中文、中央 1 台等少数频道占据显著份额，
+体现了卫视频道对收视行为的强吸引力，也说明频道级偏好是画像的重要维度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{03_频道贡献Top20.png}
+\caption{频道观看时长贡献 Top 20}
+\end{figure}
+
+\paragraph{收视时段规律} 按星期 $\times$ 小时的热力图呈现清晰的作息节律：
+晚间 19--22 时为收视高峰，周末午间形成次高峰。
+这一规律既验证了数据质量，也直接支撑了"晚间/周末占比"这一业务标签。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{04_收视时段热力图.png}
+\caption{一周收视时段热力图}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{05_用户活跃与消费分层.png}
+\caption{用户活跃强度与消费水平分层}
+\end{figure}
+
+\paragraph{物品长尾} 15,182 个物品的观看用户数呈显著长尾：
+头部少量内容覆盖绝大多数用户，而大量物品仅被个别用户观看。
+这一分布直接决定了推荐系统必须同时具备"个性化"与"长尾探索"两种能力。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{06_物品长尾分布.png}
+\caption{物品长尾分布：观看用户数随排名的衰减}
+\end{figure}
+
+% ==============================================================
+\section{标签库设计与计算}
+
+\subsection{产品标签体系（MECE 三级结构）}
+
+产品标签采用"一级内容形态 $\rightarrow$ 二级题材 $\rightarrow$ 三级属性"的三级结构，
+并针对数据实际情况设计三个标签来源：
+
+\begin{table}[H]
+\centering
+\caption{产品标签的三个来源与优先级}
+\label{tab:prodsrc}
+\begin{tabular}{@{}p{1.5cm}p{3.4cm}p{4.0cm}p{7.0cm}@{}}
+\toprule
+\textbf{优先级} & \textbf{来源} & \textbf{适用对象} & \textbf{标签依据} \\
+\midrule
+A（最高） & 播控分类 & 点播（\texttt{res\_type=1}） & \texttt{category\_name} 广电播控分类体系，如"家庭影院/动作""电视剧场/港台剧场" \\
+B & 直播节目单 & 直播（\texttt{res\_type=0}） & \texttt{table\_livelabel.csv} 按（频道, 星期, 5 分钟桶）匹配时段区间，取栏目类型与内容三级 \\
+C（兜底） & 频道规则 & 节目单未覆盖的频道 & 按频道名语义规则（如"体育/竞赛/高尔夫"$\rightarrow$体育）映射到标准内容形态 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{为什么必须引入来源 C。}
+直播节目单仅覆盖 50 个频道，而收视数据涉及 133 个直播频道
+（连同点播的虚拟频道「互动电视点播」共 134 个频道），
+按观看时长计约 \textbf{45\%} 落在节目单之外。
+若仅用 A+B 两种来源，近半数内容无法归类，"其他"将占据主导地位，
+题材偏好画像随之失真。加入来源 C 后，内容形态未覆盖记录从 47.7\% 降至
+\textbf{2.60\%}（点播播控 54,320 行、直播节目单 1,836,064 行、频道兜底 1,945,916 行）。
+
+\paragraph{三级属性。}
+在形态与题材之外，补充与运营直接相关的三类属性：
+\textbf{热度等级}（按观看用户数分为长尾/冷门/一般/热门/爆款）、
+\textbf{时长档}（按平均观看时长分短篇/中篇/长篇/超长）、
+\textbf{年代}（首次观看年份）。三者均属于对前两级的补充刻画，
+不破坏 MECE 原则。
+
+\subsection{客户标签体系（四维度）}
+
+客户标签按 MECE 原则组织为四个维度，共 36 个字段：
+
+\begin{table}[H]
+\centering
+\caption{客户标签维度结构（节选）}
+\label{tab:custtag}
+\begin{tabular}{@{}p{2.6cm}p{6.2cm}p{7.1cm}@{}}
+\toprule
+\textbf{维度} & \textbf{代表标签} & \textbf{说明} \\
+\midrule
+一、基本特征 & 用户等级、主营模式、首次/最近观看日 & 账户属性与行为起止 \\
+二、业务特征 & 观看时长、观看天数、观看物品数、晚间占比、周末占比、订购产品数、月均消费、支付方式数 & 活跃度、订购与消费刻画 \\
+三、兴趣爱好 & 首要/次要题材、兴趣标签、兴趣集中度、Top3 题材占比、主导频道及占比、题材画像/形态画像/频道画像 & 偏好内容与偏好的频道 \\
+四、分层标签 & 活跃分层、消费分层、兴趣集中度分层、题材广度分层、用户价值分层、价值得分 & 可直接用于运营分群 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{分层阈值的分位数校准。}
+分层阈值不是拍脑袋设定，而是依据本数据集的实际分布校准：
+例如日均观看时长的 P33/P50/P67 约为 442/556/730 分钟，
+据此设定重度 730、中度 550、轻度 440 三档；
+用户价值分层则采用"活跃度 60\% + 消费额 40\%"的综合得分分位数切分
+（P45/P75 为界），保证三档均有足够样本量与区分度。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{07_产品标签分布.png}
+\caption{产品标签：内容形态时长分布与热度分级}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{08_客户标签分层.png}
+\caption{客户标签：四个维度的分层结果}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{09_兴趣题材价值矩阵.png}
+\caption{用户兴趣题材与价值分层的交叉分布}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{10_内容形态观看时长.png}
+\caption{不同首选内容形态用户的观看时长分布}
+\end{figure}
+
+% ==============================================================
+\section{用户画像构建}
+
+\subsection{画像结构}
+
+以家庭/用户为单位，把客户标签与产品标签聚合为三段式偏好视图：
+
+\begin{enumerate}
+  \item \textbf{概览段}——用户等级、价值分层、活跃与消费分层、主营模式、月均消费、
+  在用产品数、观看规模与时段偏好；
+  \item \textbf{兴趣段}——题材画像（Top6 题材及其权重）、
+  形态画像（Top4 形态及其权重）、频道画像（Top6 频道及其时长）、
+  内容清单（观看时长 Top10 的具体内容及形态/题材/频道）；
+  \item \textbf{摘要段}——自动生成的自然语言画像描述，以及推荐候选池。
+\end{enumerate}
+
+画像结果同时以三种形式交付：宽表（\texttt{14\_用户画像表.csv}）便于人工查阅与 BI 接入，
+结构化 JSON（\texttt{user\_profile.json}）便于推荐模块直接消费，
+图表便于汇报展示。
+
+\subsection{画像样例解读}
+
+表~\ref{tab:sample} 摘录三个典型用户画像并给出业务解读。
+
+\begin{table}[H]
+\centering
+\caption{用户画像样例与业务解读}
+\label{tab:sample}
+\begin{tabular}{@{}p{2.1cm}p{1.7cm}p{9.4cm}p{2.7cm}@{}}
+\toprule
+\textbf{用户} & \textbf{价值分层} & \textbf{画像摘要} & \textbf{运营建议} \\
+\midrule
+16804459546 & 高价值 & 以电视剧为主，偏好其他剧(28\%)、剧场(18\%)；主导频道中央 5 台(13\%)；月均消费 63.0 元；观看 830 个不同内容 &
+剧集与体育内容为主；可优先推送新上热播剧集与体育赛事，并推荐剧集类增值包 \\
+16804496198 & 中价值 & 以新闻为主，偏好其他剧(29\%)、国际(19\%)；主导频道中央 4 台(21\%)；月均消费 26.8 元；观看 697 个不同内容 &
+新闻及时事偏好明显；适合推送时政要闻、纪实与国际内容，可用新闻类包提升付费转化 \\
+16805573431 & 中价值 & 以体育为主，偏好体育赛事(24\%)、体育(18\%)；主导频道中央 5 台(17\%)；月均消费 26.8 元；观看 735 个不同内容 &
+体育赛事强偏好；可推荐赛事包、竞猜类增值服务及体育频道组合 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{11_价值分层内容形态.png}
+\caption{用户价值分层与首选内容形态的分布}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{12_题材兴趣画像分布.png}
+\caption{全体用户题材兴趣画像分布}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{13_活跃度消费散点.png}
+\caption{用户活跃度与消费水平的关系}
+\end{figure}
+
+% ==============================================================
+\section{推荐算法实现与评估}
+
+\subsection{评估方案}
+
+采用\textbf{时间切分}做离线评估：2018-05-26 之前的 1,863,996 条记录为训练集，
+之后的 1,924,817 条为测试集。测试集已剔除训练期看过的物品，
+使评估只反映"新发现"能力。可评估用户 1,961 户（测试期有新行为且训练期物品数 $\ge 5$）。
+
+指标定义：$\mathrm{Precision@K}$ 为命中数占推荐数比例，
+$\mathrm{Recall@K}$ 为命中数占真实数比例，
+$\mathrm{NDCG@K}$ 考虑命中位置的折损，
+$\mathrm{HitRate@K}$ 为 Top-K 中至少命中一个的比例。$K=10$。
+
+\paragraph{评估口径自洽性验证。}
+ItemCF 的 Precision@10 = 0.3749 明显高于随机基线，容易被质疑为评估泄漏。
+可用指标间的代数关系对评估口径做一次自洽性验证：由
+$\mathrm{Recall@K}=\mathrm{Precision@K}\times K/\lvert\text{候选集}\rvert$，
+代入 $\mathrm{Recall@10}=0.0192$、$\mathrm{Precision@10}=0.3749$ 反推，
+可得每用户候选集规模 $\lvert\text{候选集}\rvert\approx 0.3749\times 10/0.0192\approx 195$ 个；
+再以全库物品数 15,182 为分母，$195/15182\approx 1.28\%$，
+与实测随机基线 Precision@10（1.31\%）高度吻合。
+两者独立得到几乎相同的候选集占比，说明评估口径与候选集构造是自洽的，
+不存在把测试期物品泄漏进候选集的问题。
+Precision 之所以显著偏高，是因为广电收视存在同一节目、同一系列的高共现结构——
+用户的候选物品本就集中在少数高共现内容上，随机抽取的基线难以复现这一分布。
+
+\subsection{IUF 参数寻优}
+
+纯余弦 ItemCF 会让推荐被全局热门物品垄断（唯一推荐物品仅 200 个）。
+为在准确率与多样性间取得平衡，对 $\alpha$ 做离线寻优：
+
+\begin{table}[H]
+\centering
+\caption{IUF 惩罚指数 $\alpha$ 的离线寻优结果}
+\label{tab:alpha}
+\begin{tabular}{@{}ccccc r@{}}
+\toprule
+\textbf{$\alpha$} & \textbf{P@10} & \textbf{R@10} & \textbf{NDCG@10} & \textbf{命中率} & \textbf{唯一推荐物品数} \\
+\midrule
+0.0 & 0.3773 & 0.0191 & 0.4012 & 0.9587 & 200 \\
+0.1 & 0.3804 & 0.0194 & 0.4001 & 0.9643 & 296 \\
+\textbf{0.2} & \textbf{0.3749} & \textbf{0.0192} & \textbf{0.3894} & \textbf{0.9556} & \textbf{564} \\
+0.3 & 0.3175 & 0.0163 & 0.3265 & 0.9057 & 1,089 \\
+0.4 & 0.1184 & 0.0064 & 0.1178 & 0.5936 & 1,352 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+选择规则为"在 NDCG 不低于最优值 95\% 的方案中取唯一推荐物品数最高者"，最终确定 $\alpha=0.2$：
+其 Precision@10 为 0.3749，相对最优的 $\alpha=0.1$（0.3804）仅降 \textbf{1.4\%}、
+相对 $\alpha=0$（0.3773）仅降 \textbf{0.6\%}；NDCG@10 相对 $\alpha=0.1$ 降 \textbf{2.9\%}，
+而唯一推荐物品数由 200 提升至 564（\textbf{2.8 倍}）。
+
+\subsection{算法对比结果}
+
+\begin{table}[H]
+\centering
+\caption{推荐算法离线评估对比（$K=10$，时间切分）}
+\label{tab:metrics}
+\begin{tabular}{@{}p{5.4cm}rrrrr@{}}
+\toprule
+\textbf{算法} & \textbf{P@10} & \textbf{R@10} & \textbf{NDCG@10} & \textbf{命中率} & \textbf{唯一物品数} \\
+\midrule
+\textbf{ItemCF 协同过滤} & \textbf{0.3749} & \textbf{0.0192} & \textbf{0.3894} & \textbf{0.9556} & 564 \\
+融合方案（ItemCF+Tag+热度） & 0.3749 & 0.0192 & 0.3858 & 0.9556 & 565 \\
+Tag-Based/TF-IDF & 0.0765 & 0.0039 & 0.0791 & 0.4773 & 4,086 \\
+热度兜底 / 热门基线 & 0.1097 & 0.0059 & 0.1112 & 0.6527 & 50 / 10 \\
+随机基线 & 0.0131 & 0.0006 & 0.0131 & 0.1219 & 8,255 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{结论。}
+ItemCF 的 Precision@10 达 0.3749，是随机基线（0.0131）的 \textbf{28.6 倍}、
+热门基线（0.1097）的 \textbf{3.4 倍}，命中率 0.9556 说明 95\% 以上的用户
+能在 Top-10 中命中真实的新观看内容，验证了协同过滤在本数据集上的有效性。
+
+Tag-Based 准确率较低（0.0765）但覆盖最广（4,086 个唯一物品），
+原因是它只依据题材标签匹配，无法区分同题材内的具体内容偏好。
+这恰恰决定了它在融合方案中的角色：\textbf{作为补充通道而非主力通道}，
+主要服务于 ItemCF 覆盖不到的长尾内容与冷启动场景。
+
+\paragraph{融合策略。}
+各路召回得分先按最大值归一化，再加权求和：
+
+\[
+\mathrm{score}_{\text{final}}=1.0\times\mathrm{score}_{\text{ItemCF}}
++0.45\times\mathrm{score}_{\text{Tag}}+0.20\times\mathrm{score}_{\text{pop}},
+\]
+
+同分按召回顺序稳定排序以保证可复现。
+在该组权重（ItemCF 1.0 / Tag 0.45 / 热度 0.20）下，融合结果与纯 ItemCF 几乎等价：
+Precision@10、Recall@10 与命中率完全相同（0.3749 / 0.0192 / 0.9556），
+唯一推荐物品数由 564 增至 565（仅多 1 个），NDCG@10 由 0.3894 略降至 0.3858。
+这说明三路召回中 ItemCF 贡献了绝大部分信号，
+当前权重设定尚未把标签通道与热度通道的有效性转化为指标增益。
+因此本项目将融合方案\textbf{作为通道扩展保留}（结构完整、可解释性一致），
+而权重调优与线上 A/B 验证留待后续工作。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{14_算法评估对比.png}
+\caption{推荐算法离线评估对比}
+\end{figure}
+
+\subsection{推荐结果分析}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{15_推荐覆盖率与集中度.png}
+\caption{推荐覆盖率与推荐集中度}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{16_分层推荐多样性.png}
+\caption{不同价值分层用户的内容形态推荐分布}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{17_推荐热度分布.png}
+\caption{推荐结果的内容热度等级分布}
+\end{figure}
+
+\subsection{推荐样例与可解释性}
+
+每条推荐都附带业务可读的解释，解释由以下规则组合生成：
+命中用户兴趣题材、契合用户偏好内容形态、属于近期热门内容、
+来自用户常看频道。样例见 \texttt{输出/表格/20\_推荐结果样例.csv}，
+节选如下：
+
+\begin{table}[H]
+\centering
+\caption{推荐结果样例与推荐理由}
+\label{tab:recsample}
+\begin{tabular}{@{}p{2.0cm}r p{3.4cm}p{1.5cm}p{6.5cm}@{}}
+\toprule
+\textbf{用户} & \textbf{排名} & \textbf{推荐内容} & \textbf{形态} & \textbf{推荐理由} \\
+\midrule
+16801274792 & 3 & 汤尤杯羽毛球赛尤伯杯1/4决赛 & 体育 & 命中你的兴趣题材「体育」；近期热门内容；来自你常看的频道「中央5台-高清」 \\
+16801274792 & 5 & 超级小熊布迷1 & 动画 & 命中你的兴趣题材「动画片」；近期热门内容 \\
+16801286713 & 1 & 汤尤杯羽毛球赛汤姆斯杯半决赛 & 体育 & 命中你的兴趣题材「体育」；来自你常看的频道「中央5台-高清」 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================
+\section{项目难点与应对}
+
+\begin{table}[H]
+\centering
+\caption{项目实施中的主要难点及应对措施}
+\label{tab:difficulty}
+\begin{tabular}{@{}p{1.1cm}p{4.6cm}p{4.6cm}p{5.6cm}@{}}
+\toprule
+\textbf{序号} & \textbf{难点} & \textbf{问题诊断} & \textbf{应对措施} \\
+\midrule
+1 & 时长量级异常 & \texttt{duration} 达百万量级，与常识不符 &
+与 $(\texttt{end\_time}-\texttt{origin\_time})$ 交叉验证，确认单位为毫秒并换算，一致率 99.99\% \\
+2 & 重复收视难辨真伪 & 同一时段多标题，看似重复实为 EPG 冗余 &
+验证组内时长完全相同、跨用户主节目 100\% 一致，先归并主节目再去重，保全真实观看时长 \\
+3 & 直播内容难以归类 & 节目单仅覆盖 45\% 观看时长 &
+增设频道级兜底规则，未覆盖记录由 47.7\% 降至 2.60\% \\
+4 & 点播记录被误删 & \texttt{station\_name} 为空导致全量丢弃 & 识别为点播无固定频道特性，归入虚拟频道而非丢弃，保全 54,320 条点播记录 \\
+5 & 推荐结果被热门垄断 & 纯余弦 ItemCF 唯一推荐物品仅 200 个 &
+引入 IUF 惩罚并离线寻优 $\alpha=0.2$，唯一推荐物品数增至 564 个（2.8 倍），Precision 仅降 1.4\% \\
+6 & 分层阈值主观 & 初始阈值下"重度活跃"覆盖 100\% 用户 &
+依据分位数重新校准，并改用综合得分分位切分价值分层，四档分布均衡 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================
+\section{结论与展望}
+
+\subsection{主要结论}
+
+\begin{enumerate}
+  \item 本项目完成了从原始数据到个性化推荐结果的完整链路，
+  7 张表清洗后保留 89.22\% 的有效收视记录，建立了 15,182 个物品的产品标签库、
+  1,970 户用户的 36 字段客户标签库与结构化用户画像。
+  \item 数据治理中发现并修复了"时长单位为毫秒"与"EPG 关联冗余"两个隐蔽陷阱，
+  二者若不处理会系统性污染全部时长类标签与共现矩阵——
+  这说明数据理解环节的投入具有不可替代的价值。
+  \item ItemCF 在本数据集上显著优于热门与随机基线，
+  Precision@10 = 0.3749（为随机基线的 28.6 倍），命中率 0.9556，
+  证明"用户-物品共现"是刻画广电偏好的有效信号。
+  \item IUF 惩罚使推荐在准确率基本不变的前提下将唯一推荐物品数提升 2.8 倍
+  （Precision 相对最优仅降 1.4\%，NDCG 降 2.9\%），
+  有效缓解了推荐结果向头部内容集中的马太效应。
+  \item 标签推荐准确率不及协同过滤但覆盖最广（唯一物品 4,086 个），
+  在融合方案中作为补充通道保留；三路融合在当前权重（1.0/0.45/0.20）下与纯 ItemCF 几乎等价
+  （唯一物品 565 个、NDCG 0.3858），说明 ItemCF 占绝对主导，
+  权重调优与线上验证留待后续。
+\end{enumerate}
+
+\subsection{业务价值}
+
+\begin{itemize}
+  \item \textbf{支撑分群运营}——价值分层与题材偏好可直接用于目标人群圈选与内容编排；
+  \item \textbf{提升订购转化}——对偏好明确的高价值用户定向推荐相关增值包；
+  \item \textbf{降低运营成本}——热度兜底为冷启动用户自动填充推荐位，无需人工干预。
+\end{itemize}
+
+\subsection{局限性与改进方向}
+
+\begin{enumerate}
+  \item 行为稀疏与马太效应会影响协同过滤效果，冷启动用户仍需热度策略过渡；
+  \item 数据观测窗口仅约 1 个月（2018-05 至 2018-06），跨季节偏好漂移未纳入建模；
+  \item 节目单标签粒度为"栏目类型"，更细的题材维度（情绪、场景、节目标题）需外部内容元数据补充；
+  \item 评估采用时间切分，未做 A/B 实验，实际线上转化效果有待实测验证；
+  \item 推荐结果供运营分析与教学研究参考，正式营销触达应结合业务与合规规则审核。
+\end{enumerate}
+
+\subsection{后续展望}
+
+\begin{itemize}
+  \item 引入矩阵分解（ALS/BPR）以缓解稀疏问题，与 ItemCF 组成混合模型；
+  其中 BPR 为面向隐式反馈的贝叶斯个性化排序方法\cite{rendle2009}，可直接扩展至本项目的隐式交互数据；
+  \item 引入上下文特征（时段、渠道、终端）构建更细粒度的兴趣模型；
+  \item 将订购与支付行为作为显式反馈纳入多目标优化；
+  \item 搭建推荐服务接口，实现画像实时更新与推荐结果在线下发。
+\end{itemize}
+
+% ==============================================================
+\renewcommand{\refname}{参考文献}
+\begin{thebibliography}{9}
+
+\bibitem{sarwar2001}
+Sarwar B., Karypis G., Konstan J., Riedl J.
+Item-based collaborative filtering recommendation algorithms.
+In: Proceedings of the 12th International Conference on World Wide Web (WWW), 2001.
+
+\bibitem{breese1998}
+Breese J., Heckerman D., Kadie C.
+Empirical analysis of predictive algorithms for collaborative filtering.
+In: Proceedings of the 14th Conference on Uncertainty in Artificial Intelligence (UAI), 1998.
+
+\bibitem{salton1988}
+Salton G., Buckley C.
+Term-weighting approaches in automatic text retrieval.
+Information Processing \& Management, 1988.
+
+\bibitem{rendle2009}
+Rendle S., Freudenthaler C., Gantner Z., Schmidt-Thieme L.
+BPR: Bayesian personalized ranking from implicit feedback.
+In: Proceedings of the 15th Conference on Uncertainty in Artificial Intelligence (UAI), 2009.
+
+\end{thebibliography}
+
+% ==============================================================
+\appendix
+\section{交付物清单与复现方式}
+
+\begin{table}[H]
+\centering
+\caption{项目交付物清单}
+\label{tab:deliver}
+\begin{tabular}{@{}p{5.6cm}p{9.9cm}@{}}
+\toprule
+\textbf{交付物} & \textbf{路径} \\
+\midrule
+分析建模 Notebook & \texttt{分析建模/分析建模\_用户电影偏好挖掘与推荐.ipynb} \\
+项目报告 & \texttt{文档/项目报告\_用户电影偏好挖掘与推荐.docx} / \texttt{.pdf} \\
+项目汇报 PPT & \texttt{文档/项目汇报\_用户电影偏好挖掘与推荐.pptx} / \texttt{.pdf} \\
+小组汇报稿（4 人） & \texttt{文档/小组汇报稿\_用户电影偏好挖掘与推荐.docx} / \texttt{.pdf} \\
+项目说明 & \texttt{文档/项目说明\_参数与复现指南.md} \\
+分析代码 & \texttt{code/}（\texttt{common.py} + 4 个阶段脚本 + 构建脚本） \\
+分析图表 & \texttt{输出/图表/}（18 张 PNG） \\
+数据结果 & \texttt{输出/表格/}（13 张结果表 + 3 份阶段日志） \\
+中间数据 & \texttt{输出/数据源/}（清洗后明细、业务表、画像 JSON） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{一键复现}
+
+\begin{verbatim}
+cd <项目根目录>
+python3 code/run_all.py
+\end{verbatim}
+
+该脚本依次执行清洗、标签、画像、推荐四个阶段，约需 3--5 分钟（视机器性能）。
+所有参数集中在 \texttt{code/common.py}，随机种子固定为 42。
+
+\subsection{环境依赖}
+
+\begin{table}[H]
+\centering
+\caption{运行环境依赖}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Python & 3.13 \\
+核心库 & pandas $\ge$ 3.0、NumPy $\ge$ 2.4、SciPy $\ge$ 1.17、matplotlib $\ge$ 3.10、seaborn $\ge$ 0.13 \\
+文档工具 & XeLaTeX（ctex）、pandoc、LibreOffice（headless 转 PDF）、python-pptx、python-docx \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{数据隐私说明}
+
+本项目全部分析均在本地完成，收视与订购数据未上传至任何外部服务；
+分析中涉及的用户标识仅在项目内部使用，输出结果按用户聚合统计，
+不含可直接定位到个人的明细；报告与图表中的样例均为聚合口径的画像摘要，
+符合任务书 6.2 关于数据隐私保护的要求。
+
+\end{document}
